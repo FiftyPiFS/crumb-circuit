@@ -1,0 +1,6 @@
+{
+  // Used only by the tests: a throwaway local database, and two secrets that mean nothing.
+  "name": "crumb-circuit-scores-test", "main": "src/index.js", "compatibility_date": "2026-12-01",
+  "vars": { "ALLOWED_ORIGINS": "https://game.example, http://localhost:8123", "SIGNING_KEY": "test-only", "ADMIN_KEY": "test-admin" },
+  "d1_databases": [{ "binding": "DB", "database_name": "test", "database_id": "local-test", "migrations_dir": "migrations" }]
+}

@@ -1,0 +1,16 @@
+{
+  "name": "crumb-circuit-leaderboard",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "db:create": "wrangler d1 create crumb-circuit-scores --binding DB --update-config",
+    "db:migrate": "wrangler d1 migrations apply DB --remote",
+    "db:migrate:local": "wrangler d1 migrations apply DB --local",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "test": "node --test test/api.test.mjs"
+  },
+  "dependencies": { "obscenity": "^0.4.0" },
+  "devDependencies": { "wrangler": "^4.36.0" }
+}

@@ -1,0 +1,38 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "crumb-circuit-scores",
+	"main": "src/index.js",
+	"compatibility_date": "2026-12-01",
+	"routes": [
+		{ "pattern": "crumbcircuit-scores.fiftypifs.dev", "custom_domain": true }
+	],
+	// Errors are logged; individual requests are not, so no visitor details are kept.
+	"observability": {
+		"enabled": true,
+		"logs": {
+			"invocation_logs": false
+		}
+	},
+	"vars": {
+		// Sites allowed to call this from a browser, separated by commas. "*" allows any site.
+		"ALLOWED_ORIGINS": "*"
+	},
+	// At most 20 writes a minute from one address. Reading the rankings isn't limited.
+	"ratelimits": [
+		{
+			"name": "WRITES",
+			"namespace_id": "7301",
+			"simple": {
+				"limit": 20,
+				"period": 60
+			}
+		}
+	],
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "crumb-circuit-scores",
+			"database_id": "3746cb4e-75e9-4f5e-a30a-3dac4dff6fe3"
+		}
+	]
+}
