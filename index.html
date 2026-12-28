@@ -1,0 +1,988 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <title>Crumb Circuit</title>
+    <meta
+      name="description"
+      content="A free 3D racing game for your browser. Race toy cars, boats, tanks and hovercraft through ten rooms, with up to eight players on one screen."
+    />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <!-- Once you know the site's address, put it in front of img/og.jpg so link previews show the box. -->
+    <meta property="og:title" content="Crumb Circuit" />
+    <meta property="og:description" content="Race toy cars round the house, free, in your browser." />
+    <meta property="og:image" content="https://crumbcircuit.fiftypifs.dev/img/og.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="img/icon.png" />
+    <style>
+      @font-face {
+        font-family: 'Titan One';
+        src: url(fonts/titan-one.woff2) format('woff2');
+        font-weight: 400 900;
+        font-display: swap;
+      }
+      @font-face {
+        font-family: Figtree;
+        src: url(fonts/figtree-500.woff2) format('woff2');
+        font-weight: 500;
+        font-display: swap;
+      }
+      @font-face {
+        font-family: Figtree;
+        src: url(fonts/figtree-800.woff2) format('woff2');
+        font-weight: 700 800;
+        font-display: swap;
+      }
+      :root {
+        color-scheme: light;
+        --red: #d9281e;
+        --deep: #8f120b;
+        --sun: #ffc21a;
+        --ink: #2a100c;
+        --sky: #cfe9fb;
+      }
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+      }
+      html {
+        scroll-behavior: smooth;
+      }
+      body {
+        margin: 0;
+        background: var(--red);
+        color: var(--ink);
+        font:
+          500 18px/1.5 Figtree,
+          system-ui,
+          sans-serif;
+        overflow-x: clip;
+      }
+      h1,
+      h2,
+      h3,
+      .big {
+        font-family: 'Titan One', system-ui, sans-serif;
+        font-weight: 400;
+        line-height: 1.03;
+        margin: 0;
+        text-wrap: balance;
+      }
+      h2 {
+        font-size: clamp(32px, 5.4vw, 52px);
+      }
+      h3 {
+        font-size: 23px;
+      }
+      p {
+        margin: 0;
+        max-width: 60ch;
+      }
+      img,
+      video,
+      canvas {
+        max-width: 100%;
+        display: block;
+      }
+      .band {
+        padding-block: clamp(56px, 8vw, 104px);
+        padding-inline: max(20px, calc((100vw - 1160px) / 2));
+      }
+      .red {
+        background: var(--red);
+        color: #fff;
+      }
+      .sun {
+        background: var(--sun);
+      }
+      .white {
+        background: #fff;
+      }
+      .btn,
+      button {
+        font:
+          800 18px/1.1 Figtree,
+          sans-serif;
+        color: var(--ink);
+        background: var(--sky);
+        border: 0;
+        border-radius: 14px;
+        padding: 15px 22px;
+        min-height: 52px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        text-decoration: none;
+        cursor: pointer;
+      }
+      .go {
+        font:
+          400 24px/1 'Titan One',
+          sans-serif;
+        background: var(--red);
+        color: #fff;
+        box-shadow: 0 6px 0 var(--deep);
+        padding: 18px 32px;
+      }
+      .go:active {
+        transform: translateY(4px);
+        box-shadow: 0 2px 0 var(--deep);
+      }
+      .red .go {
+        background: var(--sun);
+        color: var(--ink);
+        box-shadow: 0 6px 0 #a86f00;
+      }
+      :focus-visible {
+        outline: 4px solid #1f6fd6;
+        outline-offset: 3px;
+      }
+      a {
+        color: inherit;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 14px;
+        align-items: center;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          animation: none !important;
+          transition: none !important;
+        }
+        html {
+          scroll-behavior: auto;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <style>
+      .hero {
+        position: relative;
+        overflow: hidden;
+        background: var(--sun);
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+        gap: 24px;
+        align-items: center;
+        min-height: min(820px, 96vh);
+        padding: 32px max(20px, calc((100vw - 1160px) / 2)) 150px;
+      }
+      .hero::after {
+        content: '';
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 120px;
+        background:
+          linear-gradient(#0000 82%, #0002), repeating-linear-gradient(90deg, #d9281e99 0 60px, #0000 60px 120px),
+          repeating-linear-gradient(#d9281e99 0 60px, #0000 60px 120px), #fff8ea;
+      }
+      .hero h1 {
+        font-size: clamp(54px, 8.6vw, 112px);
+        color: var(--red);
+        line-height: 0.92;
+        -webkit-text-stroke: 14px #fff;
+        paint-order: stroke fill;
+        filter: drop-shadow(0 7px 0 var(--deep));
+        padding: 8px 0 14px 8px;
+        margin-left: -8px;
+      }
+      .hero p {
+        font-size: clamp(19px, 2vw, 23px);
+        line-height: 1.4;
+        font-weight: 800;
+        margin: 22px 0 26px;
+        max-width: 26em;
+      }
+      .hero small {
+        display: block;
+        margin-top: 18px;
+        font-size: 16px;
+      }
+      .copy,
+      .stage {
+        position: relative;
+        z-index: 2;
+      }
+      .stage {
+        perspective: 1500px;
+        display: grid;
+        place-items: center;
+        height: 560px;
+        touch-action: pan-y;
+        cursor: grab;
+        margin-bottom: -70px;
+      }
+      .box {
+        --w: 372px;
+        --h: 465px;
+        --d: 62px;
+        width: var(--w);
+        height: var(--h);
+        position: relative;
+        transform-style: preserve-3d;
+        transform: rotateX(-7deg) rotateY(var(--ry, -28deg));
+      }
+      .box > * {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        background-size: 100% 100%;
+        backface-visibility: hidden;
+      }
+      .fr,
+      .bk {
+        width: var(--w);
+        height: var(--h);
+        margin: calc(var(--h) / -2) calc(var(--w) / -2);
+      }
+      .fr {
+        background-image: url(img/box-front.webp);
+        transform: translateZ(calc(var(--d) / 2));
+      }
+      .bk {
+        background-image: url(img/box-back.webp);
+        transform: rotateY(180deg) translateZ(calc(var(--d) / 2));
+      }
+      .sl,
+      .sr {
+        width: var(--d);
+        height: var(--h);
+        margin: calc(var(--h) / -2) calc(var(--d) / -2);
+        background-image: url(img/box-spine.webp);
+      }
+      .sl {
+        transform: rotateY(-90deg) translateZ(calc(var(--w) / 2));
+      }
+      .sr {
+        transform: rotateY(90deg) translateZ(calc(var(--w) / 2));
+      }
+      .tp {
+        width: var(--w);
+        height: var(--d);
+        margin: calc(var(--d) / -2) calc(var(--w) / -2);
+        background: #b81a11;
+        transform: rotateX(90deg) translateZ(calc(var(--h) / 2));
+      }
+      .sh {
+        width: calc(var(--w) * 1.12);
+        height: 200px;
+        margin: -100px calc(var(--w) * -0.56);
+        backface-visibility: visible !important;
+        background: radial-gradient(closest-side, #5a1a0088, #0000);
+        transform: rotateX(90deg) translateZ(calc(var(--h) / -2 - 1px));
+      }
+      @media (max-width: 820px) {
+        .hero {
+          grid-template-columns: minmax(0, 1fr);
+          padding-top: 28px;
+          text-align: center;
+          justify-items: center;
+        }
+        .hero .row {
+          justify-content: center;
+        }
+        .hero h1 {
+          margin-left: 0;
+          padding-left: 0;
+        }
+        .stage {
+          height: 430px;
+          margin-bottom: -60px;
+          width: 100%;
+        }
+        .box {
+          --w: 276px;
+          --h: 345px;
+          --d: 46px;
+        }
+      }
+    </style>
+    <header class="hero">
+      <div class="copy">
+        <h1>Crumb<br />Circuit</h1>
+        <p>
+          Race toy cars across the breakfast table, through the kitchen sink and over a playroom floor made of lava.
+        </p>
+        <div class="row"><a class="btn go" href="play/">Play now</a><a class="btn" href="#rooms">See the rooms</a></div>
+        <small>Free to play in your browser, with up to eight people on one screen.</small>
+      </div>
+      <div
+        class="stage"
+        id="stage"
+        role="img"
+        aria-label="The Crumb Circuit game box, showing toy cars leaping off a breakfast table over a sink, watched by a giant frog. Drag to turn it."
+      >
+        <div class="box" id="box">
+          <div class="sh"></div>
+          <div class="bk"></div>
+          <div class="sl"></div>
+          <div class="sr"></div>
+          <div class="tp"></div>
+          <div class="fr"></div>
+        </div>
+      </div>
+    </header>
+
+    <style>
+      .film {
+        padding-top: clamp(48px, 6vw, 80px);
+      }
+      .film video {
+        width: 100%;
+        object-fit: cover;
+        border-radius: 22px;
+        border: 10px solid #fff;
+        background: #8f120b;
+        aspect-ratio: 8/5;
+      }
+      .film .top {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 16px 48px;
+        align-items: end;
+        margin-bottom: 30px;
+      }
+      @media (max-width: 760px) {
+        .film .top {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .film video {
+          border-width: 6px;
+        }
+      }
+    </style>
+    <section class="band red film">
+      <div class="top">
+        <h2>One track, several rooms</h2>
+        <p>
+          The whole-house track goes through windows, doorways and mouse holes, and your vehicle changes in each room. The
+          rest of the video shows the kitchen sinks and the breakfast table.
+        </p>
+      </div>
+      <video
+        id="film"
+        src="img/gameplay.mp4"
+        poster="img/poster.webp"
+        muted
+        loop
+        playsinline
+        controls
+        preload="metadata"
+        aria-label="Gameplay from the whole house, the kitchen sinks and the breakfast table"
+      ></video>
+    </section>
+
+    <style>
+      .lay {
+        display: grid;
+        grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+        gap: clamp(24px, 4vw, 56px);
+        align-items: center;
+      }
+      .lay canvas {
+        width: 100%;
+        aspect-ratio: 4/3;
+        border-radius: 24px;
+      }
+      .lay .side {
+        display: grid;
+        gap: 18px;
+      }
+      .lay label {
+        font-weight: 800;
+        display: grid;
+        gap: 6px;
+      }
+      .lay select,
+      .lay input {
+        font:
+          800 18px Figtree,
+          sans-serif;
+        color: var(--ink);
+        width: 100%;
+        min-height: 52px;
+        border: 3px solid var(--ink);
+        border-radius: 12px;
+        padding: 8px 14px;
+        background: #fff;
+      }
+      .lay input {
+        text-transform: uppercase;
+      }
+      .two {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+      }
+      .nm {
+        font-size: clamp(28px, 3.6vw, 40px);
+      }
+      @media (max-width: 820px) {
+        .lay {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+      @media (max-width: 480px) {
+        .two {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+    <section class="band sun" id="lay">
+      <div class="lay">
+        <canvas id="map" width="960" height="720" aria-label="Map of the generated course"></canvas>
+        <div class="side">
+          <h2>Type a code, get a track</h2>
+          <p>The same code in the same room always makes the same track. Send one to a friend and compare times.</p>
+          <div class="two">
+            <label>Room<select id="room"></select></label
+            ><label>Code<input id="code" value="TOAST" maxlength="12" autocomplete="off" spellcheck="false" /></label>
+          </div>
+          <div aria-live="polite">
+            <div class="big nm" id="nm"></div>
+            <div id="facts"></div>
+          </div>
+          <div class="row">
+            <a class="btn go" id="race" href="play/">Race this track</a><button id="again">Random code</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <style>
+      .rooms {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
+        gap: 26px;
+        margin-top: 38px;
+      }
+      .rooms article {
+        background: var(--c);
+        color: #fff;
+        border-radius: 22px;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+      }
+      .rooms img {
+        width: 100%;
+        aspect-ratio: 1000/633;
+        object-fit: cover;
+      }
+      .rooms div {
+        padding: 18px 20px 22px;
+      }
+      .rooms p {
+        font-size: 16.5px;
+        line-height: 1.45;
+        margin-top: 7px;
+      }
+      .rooms b {
+        font-weight: 800;
+      }
+      .rooms article.feature {
+        grid-column: 1/-1;
+        display: grid;
+        grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+        align-items: center;
+      }
+      .feature h3 {
+        font-size: clamp(28px, 4vw, 42px);
+      }
+      .feature p {
+        font-size: 18px;
+      }
+      .feature img {
+        height: 100%;
+      }
+      @media (min-width: 1040px) {
+        .rooms {
+          grid-template-columns: repeat(6, minmax(0, 1fr));
+        }
+        .rooms article {
+          grid-column: span 2;
+        }
+        .rooms article:nth-child(n + 2):nth-child(-n + 5) {
+          grid-column: span 3;
+        }
+      }
+      @media (max-width: 760px) {
+        .rooms .feature {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+    </style>
+    <section class="band white" id="rooms">
+      <h2>The rooms</h2>
+      <p style="margin-top: 14px">Each room has a trick you can use on the other drivers.</p>
+      <div class="rooms" id="grid"></div>
+    </section>
+
+    <style>
+      .gp {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: clamp(28px, 5vw, 72px);
+        align-items: start;
+      }
+      .gp > div:first-child {
+        display: grid;
+        gap: 18px;
+        justify-items: start;
+      }
+      .ladder {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: grid;
+        gap: 7px;
+      }
+      .ladder li {
+        background: #fff;
+        color: var(--ink);
+        border-radius: 12px;
+        padding: 10px 16px;
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        align-items: center;
+        width: calc(58% + var(--i) * 6%);
+        font-weight: 800;
+      }
+      .ladder li:last-child {
+        background: var(--sun);
+      }
+      #world {
+        margin-top: clamp(44px, 6vw, 72px);
+      }
+      #world h2 {
+        font-size: clamp(28px, 4vw, 40px);
+      }
+      #wl {
+        list-style: none;
+        margin: 22px 0 0;
+        padding: 0;
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+        gap: 10px;
+      }
+      #wl li {
+        background: var(--c);
+        border-radius: 14px;
+        padding: 12px 16px;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 0 12px;
+      }
+      #wl b {
+        font-weight: 800;
+        font-size: 20px;
+        overflow-wrap: anywhere;
+      }
+      #wl span {
+        font-size: 16px;
+      }
+      .ladder span {
+        font-weight: 500;
+        font-size: 16px;
+        white-space: nowrap;
+      }
+      @media (max-width: 820px) {
+        .gp {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .ladder li {
+          width: calc(72% + var(--i) * 4%);
+        }
+      }
+    </style>
+    <section class="band red" id="gp">
+      <div class="gp">
+        <div>
+          <h2>Grand Prix</h2>
+          <p>
+            Each room has a Grand Prix with four set tracks. Everyone races the same ones, so scores can be compared.
+            The Full House Grand Prix has a race in all ten rooms, then a last track that crosses several of them.
+          </p>
+          <p id="rankline">Gold, silver and bronze medals raise your rank. Results are saved in your browser.</p>
+          <a class="btn go" href="play/#gp">Choose a Grand Prix</a>
+        </div>
+        <ol class="ladder" id="ladder"></ol>
+      </div>
+      <div id="world" hidden>
+        <h2>World rankings: current leaders</h2>
+        <ol id="wl"></ol>
+      </div>
+    </section>
+
+    <style>
+      .many {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+        gap: clamp(28px, 5vw, 72px);
+      }
+      .many dl {
+        margin: 0;
+        display: grid;
+        gap: 0;
+      }
+      .many dl div {
+        display: grid;
+        grid-template-columns: 7.5em minmax(0, 1fr);
+        gap: 4px 20px;
+        padding: 16px 0;
+        border-top: 3px solid var(--ink);
+      }
+      .many dt {
+        font-weight: 800;
+      }
+      .many dd {
+        margin: 0;
+      }
+      .many .go {
+        margin-top: 24px;
+      }
+      @media (max-width: 820px) {
+        .many {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+    </style>
+    <section class="band sun" id="players">
+      <div class="many">
+        <div>
+          <h2>2–8 players, one screen</h2>
+          <p style="margin-top: 16px">
+            If you leave the screen, you’re out of the round, and the last car left scores. The view closes in as the
+            round goes on. You can mix any of these controls.
+          </p>
+          <p style="margin-top: 12px">Computer drivers can fill the empty places.</p>
+          <a class="btn go" href="play/#players">Set up a game</a>
+        </div>
+        <dl>
+          <div>
+            <dt>Controllers</dt>
+            <dd>Up to eight players. Two people can share a controller, with one stick each.</dd>
+          </div>
+          <div>
+            <dt>Keyboard</dt>
+            <dd>Up to four, on the arrow keys, WASD, IJKL and the number pad.</dd>
+          </div>
+          <div>
+            <dt>Touch</dt>
+            <dd>Up to four, each dragging in their own part of the screen.</dd>
+          </div>
+          <div>
+            <dt>Mouse</dt>
+            <dd>One. The car drives towards the pointer.</dd>
+          </div>
+        </dl>
+      </div>
+    </section>
+
+    <style>
+      footer {
+        background: var(--ink);
+        color: #fff;
+      }
+      footer .row {
+        justify-content: space-between;
+        gap: 24px 40px;
+      }
+      footer p {
+        font-size: 16px;
+        margin-top: 10px;
+        color: #f3dcd4;
+      }
+      footer a {
+        font-weight: 800;
+      }
+    </style>
+    <footer class="band">
+      <div class="row">
+        <div>
+          <div class="big" style="font-size: 30px">Crumb Circuit</div>
+          <p>Needs a browser with WebGPU or WebGL 2, such as a current version of Chrome, Edge, Safari or Firefox.</p>
+          <p>
+            Box art: <a href="img/crumb-circuit-box-front.jpg">front cover</a>,
+            <a href="img/crumb-circuit-box-wrap.jpg">printable full wrap</a>. 3D by
+            <a href="https://threejs.org">Three.js</a>.
+          </p>
+        </div>
+      </div>
+    </footer>
+
+    <script src="play/plans.js"></script>
+    <script src="play/track.js"></script>
+    <script src="rooms.js"></script>
+    <script>
+      {
+        const $ = id => document.getElementById(id),
+          { generate, rng, sd } = TrackGen,
+          ALL = [...ROOMS, HOUSE];
+        const VEH = {
+          hatch: 'Runabouts',
+          gt: 'Sports cars',
+          formula: 'Racing cars',
+          boat: 'Speedboats',
+          buggy: 'Dune buggies',
+          truck: 'Big wheels',
+          rod: 'Hot rods',
+          tank: 'Tanks',
+          hover: 'Hovercraft',
+        };
+        const SAY = {
+          breakfast: 'Drive between the place settings. Milk is slippery and syrup is sticky.',
+          desk: 'Two desks pushed together, with ramps and rulers across the gap. Ink is slippery.',
+          pool: 'The fastest cars. Avoid the six pockets, and pot balls to charge your trick.',
+          bath: 'Boats slide a lot, and the plughole pulls you in.',
+          sand: 'Jump the channel across the middle, and look out for the crab.',
+          garden: 'Jump the stream that runs through the lawn. Mud slows you down.',
+          bench: 'Jump the slot in a folding workbench. Hot rods are quick but short on grip.',
+          carpet: 'The only vehicles that shoot. Jump between two rugs, because the floor is lava.',
+          sink: 'Past the hob and through a full double sink. Hovercraft go faster on water but slide more.',
+          pond: 'Cross the lawn and a big lily pond. Hedgehogs walk across the track.',
+        };
+
+        // The box sways on its own and can be dragged round.
+        {
+          const box = $('box'),
+            st = $('stage');
+          let ry = -28,
+            v = 0,
+            drag = null,
+            seen = true;
+          const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
+          st.addEventListener('pointerdown', e => {
+            drag = { x: e.clientX, ry };
+            st.setPointerCapture(e.pointerId);
+            st.style.cursor = 'grabbing';
+          });
+          st.addEventListener('pointermove', e => {
+            if (drag) {
+              const n = drag.ry + (e.clientX - drag.x) * 0.55;
+              v = n - ry;
+              ry = n;
+              box.style.setProperty('--ry', ry + 'deg');
+            }
+          });
+          for (const t of ['pointerup', 'pointercancel'])
+            st.addEventListener(t, () => {
+              drag = null;
+              st.style.cursor = '';
+            });
+          const io = new IntersectionObserver(e => (seen = e[0].isIntersecting));
+          io.observe(st);
+          let t0 = performance.now(),
+            idle = 0;
+          const spin = t => {
+            const dt = Math.min(50, t - t0);
+            t0 = t;
+            if (seen && !drag) {
+              if (Math.abs(v) > 0.08) {
+                v *= 0.95;
+                ry += v;
+                idle = 0;
+              } else {
+                const rest = Math.round(ry / 360) * 360 - 24 + Math.sin((idle += dt) / 1900) * 13;
+                ry += (rest - ry) * 0.018;
+              }
+              box.style.setProperty('--ry', ry + 'deg');
+            }
+            requestAnimationFrame(spin);
+          };
+          if (!still) requestAnimationFrame(spin);
+          else $('film').removeAttribute('autoplay');
+        }
+        {
+          const f = $('film'),
+            io = new IntersectionObserver(
+              e => {
+                if (matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+                e[0].isIntersecting ? f.play().catch(() => {}) : f.pause();
+              },
+              { threshold: 0.35 },
+            );
+          io.observe(f);
+        }
+
+        // Draws a track using the game's own generator.
+        const draw = () => {
+          const w = ALL.find(r => r.id === $('room').value),
+            seed =
+              $('code')
+                .value.trim()
+                .toUpperCase()
+                .replace(/[^A-Z0-9]/g, '') || 'TOAST',
+            T = generate(w, seed, w.rooms ? 19 : 12),
+            cv = $('map'),
+            g = cv.getContext('2d'),
+            W = cv.width,
+            H = cv.height,
+            t = T.table,
+            hx = t.hx + t.r,
+            hz = t.hz + t.r,
+            k = (Math.min(W / hx, H / hz) / 2) * 0.92,
+            X = x => W / 2 + (x - t.x) * k,
+            Y = z => H / 2 + (z - t.z) * k;
+          g.fillStyle = w.rooms ? '#6d4424' : w.ui;
+          g.fillRect(0, 0, W, H);
+          if (w.rooms) {
+            const q = 8;
+            for (let x = 0; x < W; x += q)
+              for (let y = 0; y < H; y += q) {
+                const a = t.x + (x + q / 2 - W / 2) / k,
+                  b = t.z + (y + q / 2 - H / 2) / k;
+                if (Math.abs(a - t.x) < hx && Math.abs(b - t.z) < hz) {
+                  g.fillStyle = T.zoneAt(a, b).ui;
+                  g.fillRect(x, y, q, q);
+                }
+              }
+          }
+          const slab = (p, c, al) => {
+            g.save();
+            g.globalAlpha = al;
+            g.fillStyle = c;
+            g.translate(X(p.x), Y(p.z));
+            g.rotate(p.a);
+            g.beginPath();
+            const a = (p.hx + p.r) * k,
+              b = (p.hz + p.r) * k;
+            g.roundRect(-a, -b, a * 2, b * 2, p.r * k);
+            g.fill();
+            g.restore();
+          };
+          for (const p of T.waters) slab(p, '#7fd4e8', 0.85);
+          for (const p of T.props) {
+            g.fillStyle = '#ffffff2e';
+            g.beginPath();
+            const d = p.w.props[p.name];
+            g.arc(X(p.x), Y(p.z), (Math.max(d[0], d[1]) * 0.6 + d[2]) * k, 0, 7);
+            g.fill();
+          }
+          g.lineJoin = 'round';
+          const road = () => {
+            g.beginPath();
+            for (let i = 0; i < T.n; i++) g.lineTo(X(T.x[i]), Y(T.z[i]));
+            g.closePath();
+          };
+          road();
+          g.strokeStyle = '#2a100c';
+          g.lineWidth = T.W * k + 12;
+          g.stroke();
+          road();
+          g.strokeStyle = '#fff';
+          g.lineWidth = T.W * k;
+          g.stroke();
+          for (const p of T.pits) slab(p, '#2a100c', 1);
+          for (const r of T.ramps) {
+            g.save();
+            g.translate(X(r.x), Y(r.z));
+            g.rotate(r.a);
+            g.fillStyle = '#ffc21a';
+            g.fillRect(0, -r.hw * k, r.len * k, r.hw * 2 * k);
+            g.restore();
+          }
+          for (const p of T.planks) slab(p, '#dcae6e', 1);
+          g.save();
+          g.translate(X(T.x[0]), Y(T.z[0]));
+          g.rotate(T.a[0]);
+          const s = (T.W * k) / 6;
+          for (let i = 0; i < 2; i++)
+            for (let j = 0; j < 6; j++) {
+              g.fillStyle = (i + j) % 2 ? '#fff' : '#d9281e';
+              g.fillRect((i - 1) * s, (j - 3) * s, s, s);
+            }
+          g.restore();
+          const R = rng('name' + w.id + seed),
+            jumps = T.ramps.filter(r => !r.sill).length;
+          $('nm').textContent = R.pick(w.A) + ' ' + R.pick(w.B);
+          $('facts').textContent =
+            [
+              `${(T.L / 100).toFixed(1)} m a lap`,
+              `${jumps} ${jumps === 1 ? 'ramp' : 'ramps'}`,
+              T.waters.length ? `${T.waters.length} ${T.waters.length === 1 ? 'pool' : 'pools'} to cross` : '',
+              w.rooms ? `${new Set(T.zw.filter(z => z.id !== 'cavity')).size} rooms` : '',
+            ]
+              .filter(Boolean)
+              .join(', ') + '.';
+          $('race').href = `play/#race-${w.id}-${seed}-1`;
+        };
+        $('room').innerHTML = ALL.map(r => `<option value="${r.id}">${r.name}</option>`).join('');
+        $('room').value = 'house';
+        $('room').onchange = draw;
+        let deb;
+        $('code').oninput = () => {
+          clearTimeout(deb);
+          deb = setTimeout(draw, 220);
+        };
+        $('again').onclick = () => {
+          $('code').value = Array.from(
+            { length: 5 },
+            () => 'BCDFGHJKLMNPQRSTVWXZ23456789'[Math.floor(Math.random() * 28)],
+          ).join('');
+          draw();
+        };
+        draw();
+
+        $('grid').innerHTML =
+          `<article class="feature" style="--c:${HOUSE.ui}"><img src="img/house.webp" alt="Cars driving through a mouse hole into the hollow wall" loading="lazy"><div><h3>The whole house</h3><p>One track through five to eight rooms. Go through doorways, jump out of windows and drive through mouse holes into the wall. Your vehicle and trick change with the room.</p></div></article>` +
+          ROOMS.map(
+            r =>
+              `<article style="--c:${r.ui}"><img src="img/${r.id}.webp" alt="${VEH[r.vehicle]} on the ${r.name.toLowerCase()} track" loading="lazy"><div><h3>${r.name}</h3><p><b>${VEH[r.vehicle]}.</b> ${SAY[r.id]}</p><p><b>${r.trick.name}:</b> ${r.trick.does}</p></div></article>`,
+          ).join('');
+        $('ladder').innerHTML = [
+          ['Crumb', 0],
+          ['Crust', 3],
+          ['Toast', 7],
+          ['Buttered Toast', 12],
+          ['Club Sandwich', 18],
+          ['Upper Crust', 24],
+          ['Best Thing Since Sliced Bread', 30],
+          ['Head of the Household', 36],
+        ]
+          .map(([n, p], i) => `<li style="--i:${i}">${n}<span>${p ? p + ' points' : 'Start here'}</span></li>`)
+          .join('');
+      }
+    </script>
+    <script type="module">
+      // Current leaders, once a rankings address is set in play/config.js. Without one, or offline, this stays hidden.
+      import { SCORES_URL } from './play/config.js';
+      if (SCORES_URL)
+        try {
+          const r = await fetch(SCORES_URL.replace(/\/$/, '') + '/v1/cups', { signal: AbortSignal.timeout(9000) }),
+            { cups } = await r.json(),
+            all = [...ROOMS, HOUSE];
+          if (!r.ok) throw 0;
+          document.getElementById('rankline').textContent =
+            'Gold, silver and bronze medals raise your rank. When you finish a Grand Prix, you can add your score to the world rankings.';
+          const won = cups.filter(c => c.best);
+          for (const c of won.reverse()) {
+            const room = all.find(x => x.id === c.cup),
+              li = document.createElement('li');
+            if (!room) continue;
+            li.style.setProperty('--c', room.ui);
+            for (const [tag, t] of [
+              ['span', c.cup === 'house' ? 'Full House' : room.name],
+              ['span', ''],
+              ['b', c.best.name],
+              ['b', c.best.score.toLocaleString('en-GB')],
+            ]) {
+              const e = document.createElement(tag);
+              e.textContent = t;
+              li.append(e);
+            }
+            document.getElementById('wl').append(li);
+          }
+          document.getElementById('world').hidden = !won.length;
+        } catch {}
+    </script>
+  </body>
+</html>
