@@ -98,6 +98,23 @@ test('cheats are turned away', async () => {
   ])
     assert.equal((await send('pool', { results: bad })).b.error, 'bad_results', JSON.stringify(bad)?.slice(0, 60));
 });
+test('a receipt stays used after a better score replaces its row', async () => {
+  const a = await token('garden');
+  assert.equal((await send('garden', { token: a })).s, 201);
+  assert.equal((await send('garden', { results: results('garden', win, 0.9) })).b.improved, true);
+  assert.equal((await send('garden', { token: a, name: 'Other' })).b.error, 'already_ranked');
+  assert.equal((await call('GET', '/v1/cups/garden')).b.scores.length, 1);
+});
+test('sending the same result twice is harmless, until it has been removed', async () => {
+  const R = 'player-cccccccccccccccccccc',
+    a = await token('bench'),
+    first = await send('bench', { token: a, player: R }),
+    again = await send('bench', { token: a, player: R, results: results('bench', win, 0.8) });
+  assert.equal(first.b.improved, true);
+  assert.deepEqual([again.s, again.b.improved, again.b.best], [201, false, first.b.best]);
+  await call('DELETE', '/v1/me', { player: R });
+  assert.equal((await send('bench', { token: a, player: R })).b.error, 'already_ranked');
+});
 test('names are checked', () => {
   for (const ok of ['Dot', 'Mary-Jane', 'O’Neil', 'José 7', '日本']) assert.equal(cleanName(ok), ok);
   for (const no of ['', '   ', '...', 'a'.repeat(13), '<b>hi</b>', 'fuck', 'f.u.c.k', 'sh1t', null, 5])

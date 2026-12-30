@@ -22,10 +22,15 @@ To try it on your own computer, run `python3 -m http.server` in this folder and 
   - `decor.js` draws the furniture, walls and doorways around the track
   - `worlds.js` holds the room surfaces, props and vehicles, `cups.js` the Grand Prix tracks
   - `config.js` holds your leaderboard address, and `world.js` talks to it
+  - `quality.js` lowers the resolution on slow devices
   - `view.js` draws it, `audio.js` makes the sound, `main.js` runs menus and controls
   - `vendor/` is Three.js 0.180.0 (MIT licence, included)
 - `img/` has the screenshots, gameplay film and box art, including a 5200 by 3000 full wrap for printing
 - `fonts/` has Titan One and Figtree (SIL Open Font License)
+
+## Tests
+
+`node --test tests/*.test.mjs` checks the driving rules and the resolution picker. The leaderboard has its own tests.
 
 ## Links into the game
 

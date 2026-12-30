@@ -4,7 +4,7 @@
   const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
   const GRAV = 42;
   // How people's cars differ from the computer's: more grip, softer lock, and optional steering help.
-  const HELP = { look: 0.5, point: 0.45, steer: 0.5, in: 7, out: 15, gripK: 1.25, gripAdd: 1.6, speed: 1 };
+  const HELP = { look: 0.5, point: 0.57, steer: 0.5, in: 7, out: 15, gripK: 1.25, gripAdd: 1.6, speed: 1 };
 
   // top speed, acceleration, turn rate, grip (low = slides), mass, collision radius, speed kept off the track
   const VEHICLES = {
@@ -390,7 +390,7 @@
           o.fall = 1;
           o.vy = 0;
           const c = this.cars[o.by];
-          if (c) c.charge = Math.min(1, c.charge + 0.34);
+          if (c && this.mode !== 'trial') c.charge = Math.min(1, c.charge + 0.34);
           this.emit('pot', c || null, { o });
         }
       }
@@ -552,7 +552,8 @@
           gas = inp.gas || 0,
           brake = inp.brake || 0;
         const help = !auto && inp.help !== false && c.spin <= 0;
-        let ideal = 0;
+        let ideal = 0,
+          point = inp.point; // a copy: one set of inputs is used for several steps
         if (help) {
           // where the course goes from here, keeping roughly the line you chose
           const look = Math.round((8 + Math.hypot(c.vx, c.vz) * HELP.look) / T.step),
@@ -562,11 +563,11 @@
               T.unsafe[near] || T.unsafe[(near + 5) % T.n] ? T.line[near] : clamp(c.lat * 0.55, -T.W * 0.3, T.W * 0.3),
             );
           ideal = wrap(Math.atan2(p.z - c.z, p.x - c.x) - c.a);
-          if (inp.point != null && Math.abs(wrap(inp.point - c.a - ideal)) < 1)
-            inp.point = c.a + ideal + wrap(inp.point - c.a - ideal) * (1 - HELP.point);
+          if (point != null && Math.abs(wrap(point - c.a - ideal)) < 1)
+            point = c.a + ideal + wrap(point - c.a - ideal) * (1 - HELP.point);
         }
-        if (inp.point != null) {
-          const e = wrap(inp.point - c.a);
+        if (point != null) {
+          const e = wrap(point - c.a);
           steer = clamp(e * 3, -1, 1);
           if (Math.abs(e) > 2 && Math.hypot(c.vx, c.vz) > 14) gas = 0.1;
         } else if (!auto) {
@@ -604,15 +605,16 @@
           this.emit('shore', c, { wz });
         }
         const full = c.charge >= 1;
-        c.charge = Math.min(
-          1,
-          c.charge +
-            dt *
-              Math.min(1, 5 / this.cars.length) *
-              (0.04 + (c.slip > 7 ? 0.11 : 0) + clamp((front - c.dist) / 60, 0, 1) * 0.035),
-        );
+        if (this.mode !== 'trial')
+          c.charge = Math.min(
+            1,
+            c.charge +
+              dt *
+                Math.min(1, 5 / this.cars.length) *
+                (0.04 + (c.slip > 7 ? 0.11 : 0) + clamp((front - c.dist) / 60, 0, 1) * 0.035),
+          );
         if (!full && c.charge >= 1 && c.human) this.emit('charged', c);
-        if (inp.trick) this.playTrick(c, inp);
+        if (inp.trick) this.playTrick(c, { ...inp, point });
         if (sway && c.k !== this.effect.k) {
           const q = this.effect,
             f = this.field(c.x, c.z, sway, c.dist > this.cars[q.k].dist ? 1 : -1);
