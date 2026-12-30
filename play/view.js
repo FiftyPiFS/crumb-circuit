@@ -19,6 +19,7 @@ import {
   smoothstep,
 } from 'three/tsl';
 import { DECOR } from './decor.js';
+import { Quality } from './quality.js';
 import { WORLDS, MODELS, TRICK_PROPS, Kit, roundRect, canvas } from './worlds.js';
 const { clamp, rng } = TrackGen;
 const PI = Math.PI,
@@ -59,9 +60,9 @@ export class View {
     this.scene = new THREE.Scene();
     this.cam = new THREE.PerspectiveCamera(30, 1, 20, 520);
     this.small = Math.min(innerWidth, innerHeight) < 600;
-    this.dprs = [Math.min(devicePixelRatio || 1, 2), Math.min(devicePixelRatio || 1, 1.4), 1, 0.75];
-    this.q = 0;
-    this.slow = 0;
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    this.dprs = [dpr, ...[1.4, 1, 0.75].filter(v => v < dpr)];
+    this.quality = new Quality(this.dprs.length);
     // a little studio of soft boxes, for reflections on the toys
     const st = new THREE.Scene();
     st.background = new THREE.Color('#8f98a8');
@@ -102,7 +103,7 @@ export class View {
   resize() {
     const w = this.cv.clientWidth || innerWidth,
       h = this.cv.clientHeight || innerHeight;
-    this.r.setPixelRatio(this.dprs[this.q]);
+    this.r.setPixelRatio(this.dprs[this.quality.level]);
     this.r.setSize(w, h, false);
     this.cam.aspect = w / h;
     this.cam.updateProjectionMatrix();
@@ -139,6 +140,7 @@ export class View {
 
   load(race, look) {
     this.clear();
+    this.quality.settle();
     this.tex = [];
     this.gh = null;
     const set = (this.set = new THREE.Group());
@@ -1336,7 +1338,7 @@ export class View {
     const race = this.race,
       T = this.T;
     if (!this.set) return;
-    this.quality(dt);
+    if (this.quality.frame(dt)) this.resize(); // drop resolution if the device can't hold the frame rate
     this.trick(race, dt);
     race.cars.forEach((c, k) => {
       const W = c.zw,
@@ -1658,16 +1660,6 @@ export class View {
   screen(c) {
     V1.set(c.x, 3, c.z).project(this.cam);
     return [((V1.x + 1) / 2) * this.w, ((1 - V1.y) / 2) * this.h];
-  }
-  // drop resolution if the device can't hold the frame rate
-  quality(dt) {
-    if (dt > 0.024 && dt < 0.2) this.slow++;
-    else this.slow = Math.max(0, this.slow - 0.5);
-    if (this.slow > 70 && this.q < this.dprs.length - 1) {
-      this.slow = 0;
-      this.q++;
-      this.resize();
-    }
   }
 }
 export { WORLDS, LIGHTS };

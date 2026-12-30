@@ -3,6 +3,7 @@ import { CUPS, cupVersion } from './cups.js';
 import { DRIVERS, cleanName, scoreRun } from './rules.js';
 import { sign, open, hash } from './token.js';
 
+const ALREADY = 'That Grand Prix has already been sent to the rankings.';
 const KEEP = 30 * 86400e3; // a Grand Prix can be finished up to 30 days after it starts
 const VERSION = Object.fromEntries(Object.keys(CUPS).map(id => [id, cupVersion(id)]));
 class Problem extends Error {
@@ -132,31 +133,40 @@ const routes = {
       throw new Problem(422, 'too_fast', 'Those races finished before they could have been run.');
     const key = name.toLocaleLowerCase('en'),
       cs = Math.round(s.time * 100);
-    let saved;
+    // Receipts are kept apart from scores, because a better score replaces the row that held the old one.
+    const claim = await hash(`${run.r}:${player}:${key}`);
+    let improved = false;
     try {
-      saved = await env.DB.prepare(
+      const upsert = env.DB.prepare(
         `INSERT INTO scores (cup, version, player, name, name_key, driver, score, points, time_cs, medal, run, created_at) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12)
         ON CONFLICT (cup, version, player, name_key) DO UPDATE SET name = excluded.name, driver = excluded.driver, score = excluded.score, points = excluded.points, time_cs = excluded.time_cs, medal = excluded.medal, run = excluded.run, created_at = excluded.created_at
         WHERE excluded.score > scores.score OR (excluded.score = scores.score AND excluded.time_cs < scores.time_cs)`,
       )
-        .bind(run.c, run.v, player, name, key, run.d, s.score, s.points, cs, s.medal, run.r, now)
-        .run();
+        .bind(run.c, run.v, player, name, key, run.d, s.score, s.points, cs, s.medal, run.r, now);
+      // one transaction: if the receipt has been used, the score isn't written either
+      const [, saved] = await env.DB.batch([
+        env.DB.prepare('INSERT INTO used_runs (run, claim, used_at) VALUES (?1, ?2, ?3)').bind(run.r, claim, now),
+        upsert,
+      ]);
+      improved = saved.meta.changes > 0;
     } catch (e) {
-      if (/UNIQUE/.test(e.message))
-        throw new Problem(409, 'already_ranked', 'That Grand Prix is already in the rankings.');
-      throw e;
+      if (!/UNIQUE/.test(e.message)) throw e;
+      // the same player sending the same result again, after a lost reply, just gets their standing
+      const used = await env.DB.prepare('SELECT claim FROM used_runs WHERE run = ?1').bind(run.r).first();
+      if (used?.claim !== claim) throw new Problem(409, 'already_ranked', ALREADY);
     }
     const best = await env.DB.prepare(
       'SELECT score, time_cs, created_at FROM scores WHERE cup = ?1 AND version = ?2 AND player = ?3 AND name_key = ?4',
     )
       .bind(run.c, run.v, player, key)
       .first();
+    if (!best) throw new Problem(409, 'already_ranked', ALREADY); // sent before, then removed
     const ahead = await env.DB.prepare(
       'SELECT COUNT(*) AS n FROM scores WHERE cup = ?1 AND version = ?2 AND (score > ?3 OR (score = ?3 AND (time_cs < ?4 OR (time_cs = ?4 AND created_at < ?5))))',
     )
       .bind(run.c, run.v, best.score, best.time_cs, best.created_at)
       .first();
-    return json({ rank: ahead.n + 1, score: s.score, best: best.score, improved: saved.meta.changes > 0 }, 201);
+    return json({ rank: ahead.n + 1, score: s.score, best: best.score, improved }, 201);
   },
   // Players can take everything of theirs down.
   async 'DELETE /v1/me'(req, env) {

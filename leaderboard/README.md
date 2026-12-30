@@ -15,6 +15,8 @@ npm run deploy           # prints the Worker's address
 openssl rand -base64 32 | npx wrangler secret put SIGNING_KEY
 ```
 
+When you update an existing Worker, run `npm run db:migrate` before `npm run deploy`. The new code needs the new table.
+
 If `db:create` asks to add the database to your configuration, say yes and keep the binding name `DB`.
 
 Then connect the site:
@@ -41,7 +43,7 @@ Someone could still wait and then send made-up results. Preventing that would me
 
 ## What it stores
 
-A nickname, driver, score, points, race time, medal and date, plus a one-way hash of a random id kept in the player's browser. No email or IP address is stored. The IP address is only used by Cloudflare's rate limiter. Players can remove all their scores from the Grand Prix screen, as long as they use the same browser.
+A nickname, driver, score, points, race time, medal and date, plus a one-way hash of a random id kept in the player's browser. It also keeps the random number of each receipt that has been used, with a one-way hash that recognises a repeat from the same player. Those stay when scores are removed. No email or IP address is stored. The IP address is only used by Cloudflare's rate limiter. Players can remove all their scores from the Grand Prix screen, as long as they use the same browser.
 
 Names are limited to 12 characters and go through an English swear-word filter. It misses some words, especially in other languages.
 

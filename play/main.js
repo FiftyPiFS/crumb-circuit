@@ -63,7 +63,12 @@ const fmt = t => (t ? `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, '
 const driver = id => DRIVERS.find(d => d.id === id);
 const nth = n => ['', 'st', 'nd', 'rd'][n] || 'th';
 
-const bestKey = (w, seed, size) => `best3:${w}:${seed}:${size}`;
+const bestKey = (w, seed, size, laps) => `best3:${w}:${seed}:${size}:${laps}`;
+// Best times used to share one key whatever the number of laps, so look there too.
+const bestOf = (w, seed, size, laps) => {
+  const old = store.get(`best3:${w}:${seed}:${size}`);
+  return store.get(bestKey(w, seed, size, laps)) || (old?.laps === laps ? old : null);
+};
 function drawMap(cv, T, w, plain) {
   const g = cv.getContext('2d'),
     W = cv.width,
@@ -157,6 +162,7 @@ const on = (id, f) => {
 async function home() {
   paused = false;
   snd.stopEngines();
+  snd.hush(false);
   snd.music(null);
   if (!G || G.mode !== 'show') {
     const w = WORLDS[Math.floor(Math.random() * WORLDS.length)];
@@ -190,7 +196,7 @@ function setup(mode) {
   }
   roster.seen = 1;
   if (roster.length + S.cpus > 8) S.cpus = 8 - roster.length;
-  const best = store.get(bestKey(S.world, S.seed, sizeOf()));
+  const best = bestOf(S.world, S.seed, sizeOf(), S.laps);
   const y = $('sheet').hidden ? 0 : $('sheet').scrollTop;
   sheet(`<div class="top"><h2>${{ quick: 'Quick race', trial: 'Time trial', duel: '2–8 players' }[mode]}</h2>${back}</div>
   <div class="panel prev"><canvas id="pv" width="480" height="360"></canvas><div class="lab"><span class="big">${esc(trackName(w, S.seed))}</span><span>${w.rooms ? new Set(T.zw.filter(z => z.id !== 'cavity')).size + ' rooms' : VEHICLES[w.vehicle].name}, ${(T.L / 100).toFixed(1)} m a lap${jumps ? `, ${jumps} big ${jumps === 1 ? 'jump' : 'jumps'}` : ''}${mode === 'trial' ? '' : `<br>Trick: ${w.rooms ? 'changes with the room' : w.trick.name}`}${best && mode === 'trial' ? `<br>Your best: ${fmt(best.t)}` : ''}</span><button id="shuf">New track</button></div></div>
@@ -914,9 +920,8 @@ async function begin(cfg) {
     };
     view.load(r, { light: lightOf(cfg.world, cfg.seed) });
     if (cfg.mode === 'trial') {
-      G.best = store.get(bestKey(cfg.world.id, cfg.seed, cfg.size));
-      if (G.best && G.best.laps === cfg.laps) view.ghostCar(cfg.world, G.best.c || '#fff');
-      else G.best = null;
+      G.best = bestOf(cfg.world.id, cfg.seed, cfg.size, cfg.laps);
+      if (G.best) view.ghostCar(cfg.world, G.best.c || '#fff');
     }
     if (view.r.compileAsync)
       await Promise.race([
@@ -936,6 +941,7 @@ async function begin(cfg) {
       G.mapBase = canvas(224, 224, () => {});
       G.mapT = drawMap(G.mapBase, T, cfg.world, true);
       snd.startEngines(Math.min(4, G.humans.length), cfg.world.vehicle);
+      snd.hush(false);
       snd.music(cfg.world.id + cfg.seed);
       hudInit();
       say(3, 'pop');
@@ -1157,7 +1163,7 @@ function handle(e) {
     sfx.pot();
     if (c?.human)
       toast(
-        `${{ pool: 'Potted!', bath: 'Down the plughole!' }[roomOf(c).id] || 'Over the edge!'} +${roomOf(c).trick.btn}`,
+        `${{ pool: 'Potted!', bath: 'Down the plughole!' }[roomOf(c).id] || 'Over the edge!'}${G.mode === 'trial' ? '' : ` +${roomOf(c).trick.btn}`}`,
       );
   } else if (e.type === 'lap' && c.human) {
     sfx.lap();
@@ -1168,7 +1174,7 @@ function handle(e) {
       const old = G.best;
       G.pb = !old || c.time < old.t;
       if (G.pb)
-        store.set(bestKey(G.cfg.world.id, G.cfg.seed, G.cfg.size), {
+        store.set(bestKey(G.cfg.world.id, G.cfg.seed, G.cfg.size, race.laps), {
           t: c.time,
           laps: race.laps,
           c: c.color,
@@ -1447,6 +1453,7 @@ function inputs() {
 }
 function pause() {
   if (!racing()) return;
+  if (G.ended) return finish(); // the result stands, so go straight to it
   paused = true;
   snd.hush(true);
   race.cars.forEach((_, i) => snd.engine(i, 0, 0, false));
