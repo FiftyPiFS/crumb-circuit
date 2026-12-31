@@ -881,12 +881,19 @@ function result(title, note, list, next, f) {
 }
 
 // ---------- running a race ----------
+// Words for the loading screen in index.html. `stuck` stops the penguin when something went wrong.
+function loading(title, line, stuck = false) {
+  $('loadT').textContent = title;
+  $('loadP').textContent = line;
+  $('load').classList.toggle('stuck', stuck);
+  if (stuck) $('loadT').classList.remove('brand');
+}
 async function begin(cfg) {
   if (busy) return;
   busy = true;
   const show = cfg.mode === 'show';
-  $('loadT').textContent = show ? 'Loading' : trackName(cfg.world, cfg.seed);
-  $('loadP').textContent = show ? '' : cfg.world.name;
+  loading(show ? 'FiftyPIFS' : trackName(cfg.world, cfg.seed), show ? 'Loading' : cfg.world.name);
+  $('loadT').classList.toggle('brand', show);
   $('load').hidden = false;
   await new Promise(r => setTimeout(r, 40));
   try {
@@ -949,8 +956,7 @@ async function begin(cfg) {
     }
   } catch (e) {
     console.error(e);
-    $('loadT').textContent = 'This track didn’t load';
-    $('loadP').textContent = 'Reload the page to try again. (' + e.message + ')';
+    loading('This track didn’t load', 'Reload the page to try again. (' + e.message + ')', true);
     busy = false;
     return;
   }
@@ -1726,9 +1732,11 @@ globalThis.__crumb = {
     await view.init($('cv'));
   } catch (e) {
     console.error(e);
-    $('loadT').textContent = '3D graphics aren’t available';
-    $('loadP').textContent =
-      'This browser can’t start WebGPU or WebGL 2. Try an up-to-date Chrome, Edge, Safari or Firefox.';
+    loading(
+      '3D graphics aren’t available',
+      'This browser can’t start WebGPU or WebGL 2. Try an up-to-date Chrome, Edge, Safari or Firefox.',
+      true,
+    );
     return;
   }
   if (!location.hash.includes('test')) requestAnimationFrame(loop);
