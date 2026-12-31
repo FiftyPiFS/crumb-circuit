@@ -103,6 +103,7 @@ export class View {
   resize() {
     const w = this.cv.clientWidth || innerWidth,
       h = this.cv.clientHeight || innerHeight;
+    if (!this.quality) return; // still starting up, and init() ends with a resize
     this.r.setPixelRatio(this.dprs[this.quality.level]);
     this.r.setSize(w, h, false);
     this.cam.aspect = w / h;

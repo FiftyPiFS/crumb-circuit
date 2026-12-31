@@ -2,18 +2,63 @@
 <html lang="en-GB">
   <head>
     <meta charset="utf-8" />
-    <title>Crumb Circuit</title>
+    <title>Crumb Circuit: a free toy car racing game for your browser</title>
     <meta
       name="description"
       content="A free 3D racing game for your browser. Race toy cars, boats, tanks and hovercraft through ten rooms, with up to eight players on one screen."
     />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <!-- Once you know the site's address, put it in front of img/og.jpg so link previews show the box. -->
-    <meta property="og:title" content="Crumb Circuit" />
-    <meta property="og:description" content="Race toy cars round the house, free, in your browser." />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <!-- Link previews need full addresses. If the site moves, change them here, in play/index.html, robots.txt and sitemap.xml. -->
+    <link rel="canonical" href="https://crumbcircuit.fiftypifs.dev/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Crumb Circuit" />
+    <meta property="og:locale" content="en_GB" />
+    <meta property="og:url" content="https://crumbcircuit.fiftypifs.dev/" />
+    <meta property="og:title" content="Crumb Circuit: race toy cars round the house" />
+    <meta property="og:description" content="Race toy cars, boats, tanks and hovercraft through ten rooms, on your own or with up to eight players. Free, in your browser." />
     <meta property="og:image" content="https://crumbcircuit.fiftypifs.dev/img/og.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Crumb Circuit. Toy cars race across a breakfast table, watched by a giant frog, while a rubber duck and a speedboat float below." />
     <meta name="twitter:card" content="summary_large_image" />
-    <link rel="icon" href="img/icon.png" />
+    <meta name="theme-color" content="#d9281e" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" href="img/icon.png" sizes="180x180" type="image/png" />
+    <link rel="icon" href="img/icon.svg" sizes="any" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="img/apple-touch-icon.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Crumb Circuit" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "VideoGame",
+        "name": "Crumb Circuit",
+        "url": "https://crumbcircuit.fiftypifs.dev/",
+        "image": "https://crumbcircuit.fiftypifs.dev/img/og.jpg",
+        "description": "A free 3D racing game for the browser. Race toy cars, boats, tanks and hovercraft through ten rooms, with up to eight players on one screen.",
+        "genre": "Racing",
+        "gamePlatform": "Web browser",
+        "applicationCategory": "GameApplication",
+        "operatingSystem": "Any",
+        "playMode": [
+          "SinglePlayer",
+          "MultiPlayer"
+        ],
+        "numberOfPlayers": {
+          "@type": "QuantitativeValue",
+          "minValue": 1,
+          "maxValue": 8
+        },
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "GBP"
+        }
+      }
+    </script>
     <style>
       @font-face {
         font-family: 'Titan One';
@@ -86,7 +131,7 @@
       }
       .band {
         padding-block: clamp(56px, 8vw, 104px);
-        padding-inline: max(20px, calc((100vw - 1160px) / 2));
+        padding-inline: max(20px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px), calc((100vw - 1160px) / 2));
       }
       .red {
         background: var(--red);
@@ -114,6 +159,9 @@
         justify-content: center;
         text-decoration: none;
         cursor: pointer;
+      }
+      [hidden] {
+        display: none !important;
       }
       .go {
         font:
@@ -170,7 +218,8 @@
         gap: 24px;
         align-items: center;
         min-height: min(820px, 96vh);
-        padding: 32px max(20px, calc((100vw - 1160px) / 2)) 150px;
+        padding: calc(32px + env(safe-area-inset-top, 0px))
+          max(20px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px), calc((100vw - 1160px) / 2)) 150px;
       }
       .hero::after {
         content: '';
@@ -281,7 +330,7 @@
       @media (max-width: 820px) {
         .hero {
           grid-template-columns: minmax(0, 1fr);
-          padding-top: 28px;
+          padding-top: calc(28px + env(safe-area-inset-top, 0px));
           text-align: center;
           justify-items: center;
         }
@@ -310,8 +359,8 @@
         <p>
           Race toy cars across the breakfast table, through the kitchen sink and over a playroom floor made of lava.
         </p>
-        <div class="row"><a class="btn go" href="play/">Play now</a><a class="btn" href="#rooms">See the rooms</a></div>
-        <small>Free to play in your browser, with up to eight people on one screen.</small>
+        <div class="row"><a class="btn go" href="play/">Play now</a><a class="btn" href="#rooms">See the rooms</a><button data-install hidden>Install</button></div>
+        <small>Free to play in your browser, with up to eight people on one screen. After your first visit, it works offline too.</small>
       </div>
       <div
         class="stage"
@@ -719,6 +768,7 @@
       </div>
     </footer>
 
+    <script src="pwa.js"></script>
     <script src="play/plans.js"></script>
     <script src="play/track.js"></script>
     <script src="rooms.js"></script>

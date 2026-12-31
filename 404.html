@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <title>Page not found | Crumb Circuit</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#d9281e" />
+    <!-- This page can appear at any address, so its links start from the site's root. -->
+    <link rel="icon" href="/img/icon.svg" type="image/svg+xml" />
+    <style>
+      @font-face {
+        font-family: 'Titan One';
+        src: url(/fonts/titan-one.woff2) format('woff2');
+        font-display: swap;
+      }
+      @font-face {
+        font-family: Figtree;
+        src: url(/fonts/figtree-500.woff2) format('woff2');
+        font-weight: 500;
+        font-display: swap;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        min-height: 100dvh;
+        box-sizing: border-box;
+        padding: 24px;
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: 18px;
+        text-align: center;
+        background: #d9281e;
+        color: #fff;
+        font:
+          500 19px/1.45 Figtree,
+          system-ui,
+          sans-serif;
+      }
+      h1 {
+        margin: 0;
+        font:
+          400 clamp(38px, 9vw, 64px) / 1.03 'Titan One',
+          system-ui,
+          sans-serif;
+        text-shadow: 0 5px 0 #8f120b;
+      }
+      p {
+        margin: 0;
+        max-width: 34ch;
+      }
+      a {
+        color: inherit;
+      }
+      .go {
+        background: #ffc21a;
+        color: #2a100c;
+        font:
+          400 24px/1 'Titan One',
+          system-ui,
+          sans-serif;
+        padding: 18px 32px;
+        border-radius: 14px;
+        text-decoration: none;
+        box-shadow: 0 6px 0 #8f120b;
+      }
+      :focus-visible {
+        outline: 4px solid #fff;
+        outline-offset: 4px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1 id="t">Off the table</h1>
+    <p id="p">There’s no page at this address.</p>
+    <a class="go" href="/play/">Play Crumb Circuit</a>
+    <a href="/">Go to the homepage</a>
+    <script>
+      if (!navigator.onLine) {
+        document.getElementById('t').textContent = 'You’re offline';
+        document.getElementById('p').textContent = 'This page needs a connection. The game doesn’t.';
+      }
+    </script>
+  </body>
+</html>

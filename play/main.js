@@ -1573,7 +1573,7 @@ function padMenu() {
       continue;
     }
     const box = !$('sheet').hidden ? $('sheet') : $('home'),
-      L = [...box.querySelectorAll('button')],
+      L = [...box.querySelectorAll('button:not([hidden])')],
       i = L.indexOf(document.activeElement);
     if (hit('a') && i >= 0) L[i].click();
     else if (L.length && (hit('u') || hit('l'))) L[(i - 1 + L.length) % L.length].focus();
@@ -1743,4 +1743,8 @@ globalThis.__crumb = {
   } else if (/^gp-/.test(go) && CUPS[go.slice(3)] && !store.get('gprun2')) gpCup(go.slice(3));
   else if (/^gp/.test(go)) gpHome();
   else if (go === 'players') setup('duel');
+  // Drop menu links from the address, so the same app shortcut works twice. Race links stay, ready to share.
+  if (/^(gp|players)/.test(go)) history.replaceState(null, '', location.pathname + location.search);
+  // App shortcuts and links can arrive while the game is open. Follow them, but never interrupt a race.
+  addEventListener('hashchange', () => G?.mode === 'show' && location.reload());
 })();

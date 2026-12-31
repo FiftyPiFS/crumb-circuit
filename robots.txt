@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://crumbcircuit.fiftypifs.dev/sitemap.xml
