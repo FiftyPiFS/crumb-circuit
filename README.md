@@ -33,7 +33,13 @@ On iPhones and iPads, the installed game keeps its own best times and medals, se
   - `worlds.js` holds the room surfaces, props and vehicles, `cups.js` the Grand Prix tracks, `rules.js` the scoring for each mode
   - `config.js` holds your leaderboard address, and `world.js` talks to it
   - `quality.js` lowers the resolution on slow devices
-  - `view.js` draws it, `audio.js` makes the sound, `main.js` runs menus and controls
+  - `view.js` draws it, `audio.js` makes the sound
+  - `main.js` starts the game, and `loop.js` moves the race on and draws each frame
+  - `game.js` holds what the other files share: settings, drivers, the race being run and small helpers
+  - `menus.js` has the main menu, race setup and results, built from the pieces in `ui.js` and `map.js`
+  - `race.js` starts and ends a race, and `hud.js` draws the scores and messages over it
+  - `champ.js`, `gp.js` and `shared.js` run the championship, the Grand Prix and shared-screen rounds, and `players.js` handles who has joined
+  - `controls.js` reads the keyboard, mouse, touch and controllers, and pauses the game
   - `vendor/` is Three.js 0.180.0 (MIT licence, included)
 - `sw.js` keeps the offline copy, `pwa.js` handles installing and updates, and `manifest.webmanifest` describes the installed app
 - `404.html` is the page for wrong addresses
