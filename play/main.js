@@ -137,7 +137,16 @@ function drawMap(cv, T, w, plain) {
 }
 const SIZES = [6, 12, 19],
   sizeOf = () => (S.world === 'house' ? [14, 19, 24][S.len ?? 1] : SIZES[S.len ?? 1]);
-const trackFor = (w, seed, size) => generate(w, seed, size || sizeOf());
+// Menus redraw on every press, so keep the last few tracks. Races build their own, because racing changes the track.
+const previews = new Map();
+const trackFor = (w, seed, size = sizeOf()) => {
+  const key = `${w.id}:${seed}:${size}`;
+  if (!previews.has(key)) {
+    if (previews.size >= 12) previews.delete(previews.keys().next().value);
+    previews.set(key, generate(w, seed, size));
+  }
+  return previews.get(key);
+};
 
 // ---------- screens ----------
 function only(id) {
@@ -188,7 +197,7 @@ function setup(mode) {
   S.mode = mode;
   const w = worldById(S.world),
     shared = mode === 'duel',
-    T = trackFor(w, S.seed, 0),
+    T = trackFor(w, S.seed),
     jumps = T.ramps.filter(r => r.big).length;
   if (shared && touch && !roster.length && !roster.seen) {
     join({ type: 'touch' });
@@ -897,7 +906,7 @@ async function begin(cfg) {
   $('load').hidden = false;
   await new Promise(r => setTimeout(r, 40));
   try {
-    const T = trackFor(cfg.world, cfg.seed, cfg.size || 0),
+    const T = generate(cfg.world, cfg.seed, cfg.size || sizeOf()),
       cast =
         cfg.cast ||
         rng(cfg.seed)
@@ -935,6 +944,8 @@ async function begin(cfg) {
         view.r.compileAsync(view.scene, view.cam).catch(() => {}),
         new Promise(q => setTimeout(q, 60000)),
       ]);
+    // The first frame is slow, because shadows and buffers are set up as it draws. Do that behind the loading screen.
+    view.frame(0, { targets: [r.cars[0]], shared: cfg.mode === 'duel' });
     race = r;
     acc = 0;
     paused = false;

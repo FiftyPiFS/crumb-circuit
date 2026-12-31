@@ -35,3 +35,19 @@ test('the manifest points at real images of the stated size', () => {
   for (const size of ['192x192', '512x512']) assert.ok(m.icons.some(i => i.sizes === size && !i.purpose));
   assert.ok(m.icons.some(i => i.purpose === 'maskable'));
 });
+
+test('the game preloads exactly the modules it imports', () => {
+  const page = text('play/index.html'),
+    base = 'http://x/play/index.html',
+    { imports } = JSON.parse(page.match(/<script type="importmap">([^]*?)<\/script>/)[1]),
+    found = new Set(),
+    visit = url => {
+      if (found.has(url)) return;
+      found.add(url);
+      for (const [, name] of text(new URL(url).pathname.slice(1)).matchAll(/\bfrom\s*["']([^"'\s]+)["']/g))
+        visit(new URL(imports[name] || name, imports[name] ? base : url).href);
+    };
+  visit(new URL('main.js', base).href);
+  const listed = [...page.matchAll(/<link rel="modulepreload" href="([^"]+)"/g)].map(m => new URL(m[1], base).href);
+  assert.deepEqual(listed.sort(), [...found].sort());
+});
