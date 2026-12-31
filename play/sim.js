@@ -478,23 +478,39 @@
       return -vn;
     }
     step(dt, inputs) {
-      const T = this.track;
       this.t += dt;
+      this.moveMovers();
+      if (this.count > 0 && this.countdown(dt)) return;
+      this.clock += dt;
+      const human = this.cars.find(c => c.human && c.state !== 'out');
+      this.stepEffect(dt);
+      this.stepLoose(dt, this.sway);
+      let front = -1e9;
+      for (const c of this.cars) if (c.state !== 'out') front = Math.max(front, c.dist);
+      for (const c of this.cars) if (c.state !== 'out') this.stepCar(c, dt, inputs, human, front);
+      this.bumpCars();
+      this.stepShells(dt);
+    }
+    // Things that cross the track swing to and fro.
+    moveMovers() {
+      const T = this.track;
       for (const m of T.movers) {
         const o = Math.sin(this.t * m.w + m.ph) * m.amp;
         m.px = m.x - Math.sin(m.a) * o;
         m.pz = m.z + Math.cos(m.a) * o;
         m.dir = Math.cos(this.t * m.w + m.ph) > 0 ? 1 : -1;
       }
-      if (this.count > 0) {
-        const b = Math.ceil(this.count);
-        this.count -= dt;
-        const n = Math.ceil(this.count);
-        if (n < b) this.emit(n <= 0 ? 'go' : 'beep', null, { n });
-        if (this.count > 0) return;
-      }
-      this.clock += dt;
-      const human = this.cars.find(c => c.human && c.state !== 'out');
+    }
+    // Counts down to the start. True while it's still running.
+    countdown(dt) {
+      const b = Math.ceil(this.count);
+      this.count -= dt;
+      const n = Math.ceil(this.count);
+      if (n < b) this.emit(n <= 0 ? 'go' : 'beep', null, { n });
+      return this.count > 0;
+    }
+    // The trick being played: how strong it is just now (sway), and when it stamps.
+    stepEffect(dt) {
       let sway = 0;
       this.stamp = false;
       if (this.effect) {
@@ -514,292 +530,340 @@
         }
       }
       this.sway = sway;
-      this.stepLoose(dt, sway);
-      let front = -1e9;
-      for (const c of this.cars) if (c.state !== 'out') front = Math.max(front, c.dist);
-      for (const c of this.cars) {
-        if (c.state === 'out') continue;
-        c.cool -= dt;
-        c.ghost = Math.max(0, c.ghost - dt);
-        if (c.state !== 'run') {
-          c.timer -= dt;
-          if (c.state === 'fall') {
-            c.vy -= GRAV * 1.3 * dt;
-            c.y += c.vy * dt;
-            c.x += c.vx * dt;
-            c.z += c.vz * dt;
-            c.vx *= 0.985;
-            c.vz *= 0.985;
-            c.a += dt * 5;
-          } else {
-            c.vx = c.vz = 0;
-            if (c.state === 'splash') c.y -= dt * 3;
-          }
-          if (c.timer <= 0) this.respawn(c);
-          continue;
-        }
-        if (c.wait > 0) {
-          c.wait -= dt;
-          if (c.wait <= 0) {
-            c.vx = Math.cos(c.a) * 18;
-            c.vz = Math.sin(c.a) * 18;
-          }
-          continue;
-        }
-        const auto = !c.human || c.time > 0,
-          inp = auto ? this.drive(c, dt) : inputs[c.k] || {};
-        let steer = inp.steer || 0,
-          gas = inp.gas || 0,
-          brake = inp.brake || 0;
-        const help = !auto && inp.help !== false && c.spin <= 0;
-        let ideal = 0,
-          point = inp.point; // a copy: one set of inputs is used for several steps
-        if (help) {
-          // where the course goes from here, keeping roughly the line you chose
-          const look = Math.round((8 + Math.hypot(c.vx, c.vz) * HELP.look) / T.step),
-            near = (c.i + look) % T.n,
-            p = T.at(
-              near,
-              T.unsafe[near] || T.unsafe[(near + 5) % T.n] ? T.line[near] : clamp(c.lat * 0.55, -T.W * 0.3, T.W * 0.3),
-            );
-          ideal = wrap(Math.atan2(p.z - c.z, p.x - c.x) - c.a);
-          if (point != null && Math.abs(wrap(point - c.a - ideal)) < 1)
-            point = c.a + ideal + wrap(point - c.a - ideal) * (1 - HELP.point);
-        }
-        if (point != null) {
-          const e = wrap(point - c.a);
-          steer = clamp(e * 3, -1, 1);
-          if (Math.abs(e) > 2 && Math.hypot(c.vx, c.vz) > 14) gas = 0.1;
-        } else if (!auto) {
-          // keys and sticks wind on and off lock instead of snapping to it
-          const to = steer,
-            from = c.st || 0,
-            rate = Math.abs(to) < Math.abs(from) || to * from < 0 ? HELP.out : HELP.in;
-          steer = from + clamp(to - from, -rate * dt, rate * dt);
-          c.st = steer;
-          if (help && Math.abs(ideal) < 1.2 && c.vf > 4)
-            steer = clamp(steer + clamp(ideal * 2.4, -1, 1) * HELP.steer * (1 - 0.6 * Math.abs(to)), -1, 1);
-        }
-        const V = c.V;
-        let top = V.top,
-          grip = V.grip,
-          turn = V.turn;
-        if (!auto) {
-          grip = grip * HELP.gripK + HELP.gripAdd;
-          turn *= 1.06;
-        }
-        if (auto && this.mode !== 'show') {
-          top *= 0.84 + 0.15 * c.skill;
-          if (human && !human.time) {
-            const g = c.dist - human.dist;
-            top *= 1 + this.band * (g > 0 ? -clamp((g - 14) / 160, 0, 0.13) : clamp((-g - 14) / 160, 0, 0.08));
-          }
-        }
-        const wz = T.waters.length > 0 && !c.air && T.wet(c.x, c.z);
-        if (wz) {
-          grip *= 0.62;
-          top *= 1.07;
-        }
-        if (wz !== !!c.wz) {
-          c.wz = wz;
-          this.emit('shore', c, { wz });
-        }
-        const full = c.charge >= 1;
-        if (this.mode !== 'trial')
-          c.charge = Math.min(
-            1,
-            c.charge +
-              dt *
-                Math.min(1, 5 / this.cars.length) *
-                (0.04 + (c.slip > 7 ? 0.11 : 0) + clamp((front - c.dist) / 60, 0, 1) * 0.035),
-          );
-        if (!full && c.charge >= 1 && c.human) this.emit('charged', c);
-        if (inp.trick) this.playTrick(c, { ...inp, point });
-        if (sway && c.k !== this.effect.k) {
-          const q = this.effect,
-            f = this.field(c.x, c.z, sway, c.dist > this.cars[q.k].dist ? 1 : -1);
-          c.x += f[0] * dt;
-          c.z += f[1] * dt;
-          if (q.kind === 'ripple' && (f[0] || f[1])) {
-            c.vx *= 1 - 2.6 * dt;
-            c.vz *= 1 - 2.6 * dt;
-          }
-          if (q.kind === 'bog' && !c.air) top *= 1 - 0.27 * sway;
-          else if (q.kind === 'bubble') {
-            top *= 1 - 0.34 * sway;
-            turn *= 1 - 0.25 * sway;
-            grip *= 1 - 0.3 * sway;
-          } else if (q.kind === 'soak' && !c.air) {
-            grip *= 1 - 0.66 * sway;
-            turn *= 1 - 0.22 * sway;
-          }
-          if (this.stamp && !c.air && !c.ghost) {
-            c.air = true;
-            c.vy = 12.5;
-            c.vx *= 0.8;
-            c.vz *= 0.8;
-          }
-        }
-        let ease = 1e9; // steering help also lifts off for bends you would otherwise overshoot
-        if (help && !c.air && Math.abs(ideal) < 1.4)
-          ease = this.vmax[(c.i + 4) % T.n] * HELP.speed * (Math.abs(ideal) > 0.5 ? 0.8 : 1);
-        const offroad = Math.abs(c.lat) > T.W / 2 + 1;
-        if (offroad) top *= V.off;
-        if (!c.air)
-          for (const p of T.patches)
-            if (Math.hypot(c.x - p.x, c.z - p.z) < p.r) {
-              if (p.kind === 'slick') {
-                grip *= 0.14;
-                turn *= 0.55;
-              } else top *= 0.42;
-              if (c.patch !== p) {
-                c.patch = p;
-                this.emit('patch', c, { p });
-              }
-            }
-        if (c.patch && Math.hypot(c.x - c.patch.x, c.z - c.patch.z) > c.patch.r) c.patch = null;
-        if (!c.air)
-          for (const p of T.pulls)
-            if (p.f) {
-              const dx = p.x - c.x,
-                dz = p.z - c.z,
-                d = Math.hypot(dx, dz);
-              if (d < p.r && d > 0.1) {
-                const f = (p.f * (1 - d / p.r) * dt) / d;
-                c.vx += dx * f - dz * f * 0.6;
-                c.vz += dz * f + dx * f * 0.6;
-              }
-            }
-        let vf = c.vx * Math.cos(c.a) + c.vz * Math.sin(c.a);
-        if (c.spin > 0) {
-          c.spin -= dt;
-          c.a += dt * 11;
-          gas = 0;
-          c.vx *= 1 - 2 * dt;
-          c.vz *= 1 - 2 * dt;
-        }
-        const bite = V.pivot ? 0.55 + 0.45 * Math.min(1, Math.abs(vf) / 14) : clamp(Math.abs(vf) / 11, 0, 1);
-        c.w += (steer * turn * bite * (vf < -1 ? -1 : 1) * (c.air ? 0.35 : 1) - c.w) * Math.min(1, dt * 12);
-        c.a += c.w * dt;
-        c.steer = steer;
-        const cs = Math.cos(c.a),
-          sn = Math.sin(c.a);
-        vf = c.vx * cs + c.vz * sn;
-        let vs = -c.vx * sn + c.vz * cs;
-        if (!c.air && c.spin <= 0) {
-          const lost = Math.abs(vs) * (1 - Math.exp(-grip * dt));
-          vs *= Math.exp(-grip * dt);
-          if (vf > 0) vf += lost * 0.35;
-          if (vf > ease) {
-            gas = 0;
-            vf = Math.max(ease, vf - 34 * dt);
-          }
-          if (brake) vf = vf > 0 ? vf - 62 * dt : Math.max(-13, vf - 22 * dt);
-          else if (gas) {
-            if (vf < top) vf += V.acc * gas * dt * (1 - 0.75 * Math.max(0, vf / top) ** 2) * (vf < 0 ? 2 : 1);
-          } else vf -= Math.sign(vf) * Math.min(Math.abs(vf), 13 * dt);
-          if (vf > top) vf += (top - vf) * Math.min(1, dt * (offroad ? 3 : 4));
-        }
-        c.slip = c.air ? 0 : Math.abs(vs);
-        c.vf = vf;
-        c.vx = cs * vf - sn * vs;
-        c.vz = sn * vf + cs * vs;
+    }
+    // One car for one step. The order matters: each part works on what the last one left.
+    stepCar(c, dt, inputs, human, front) {
+      c.cool -= dt;
+      c.ghost = Math.max(0, c.ghost - dt);
+      if (c.state !== 'run') return this.stepWreck(c, dt);
+      if (c.wait > 0) return this.stepWait(c, dt);
+      // What this car is trying to do in this step, and how well it can. A doorway can swap c.V part way through,
+      // so V is the vehicle it started the step in.
+      const auto = !c.human || c.time > 0,
+        now = { auto, inp: auto ? this.drive(c, dt) : inputs[c.k] || {}, V: c.V };
+      this.steering(c, dt, now);
+      this.pace(c, now, human);
+      this.wade(c, now);
+      this.stepCharge(c, dt, front);
+      if (now.inp.trick) this.playTrick(c, { ...now.inp, point: now.point });
+      if (this.sway && c.k !== this.effect.k) this.sufferTrick(c, dt, now);
+      this.surface(c, dt, now);
+      this.motion(c, dt, now);
+      this.height(c, dt);
+      if (this.fellIn(c)) return;
+      this.progress(c, dt);
+      if (c.off > 0.5) return this.kill(c, 'pop');
+      this.hitThings(c, now.V);
+      if (now.V.gun && now.inp.fire && c.cool <= 0 && c.spin <= 0) this.fire(c);
+      c.stuck = Math.hypot(c.vx, c.vz) < 4 && (auto || now.gas) ? c.stuck + dt : 0;
+      if (c.stuck > (auto ? 1.3 : 3)) return this.kill(c, 'pop');
+      this.countLap(c);
+    }
+    // Falling, sinking or popped, until it is time to come back.
+    stepWreck(c, dt) {
+      c.timer -= dt;
+      if (c.state === 'fall') {
+        c.vy -= GRAV * 1.3 * dt;
+        c.y += c.vy * dt;
         c.x += c.vx * dt;
         c.z += c.vz * dt;
-
-        // height: ramps launch you, gravity brings you back
-        const gy = this.ground(c.x, c.z);
-        if (c.air || c.y > gy + 0.25) {
-          c.air = true;
-          c.vy -= GRAV * dt;
-          c.y += c.vy * dt;
-          if (c.y <= gy) {
-            if (gy === 0 && this.void(c.x, c.z)) {
-              c.y = 0;
-            } else {
-              c.y = gy;
-              if (c.vy < -9) this.emit('land', c, { v: -c.vy });
-              c.vy = 0;
-            }
-            c.air = false;
-          }
-        } else {
-          c.vy = clamp((gy - c.y) / dt, 0, 13);
-          if (gy < c.y) c.vy = c.lastVy || 0;
-          c.lastVy = gy > 0 ? c.vy : 0;
-          if (gy >= c.y) c.y = gy;
-          else c.air = true;
-        }
-        if (!c.air && c.y <= 0.02 && this.void(c.x, c.z)) {
-          c.vy = 0;
-          const wet = !T.cfg.rooms && (T.cfg.wetPit || T.cfg.lava || T.cfg.id === 'bath' || T.wet(c.x, c.z));
-          this.kill(c, wet ? 'splash' : 'fall');
-          continue;
-        }
-
-        // progress along the loop: local search only, so shortcuts never count
-        let bi = c.i,
-          bd = 1e9;
-        for (let j = -5; j <= 9; j++) {
-          const q = (c.i + j + T.n) % T.n,
-            d = (c.x - T.x[q]) ** 2 + (c.z - T.z[q]) ** 2;
-          if (d < bd) {
-            bd = d;
-            bi = q;
-          }
-        }
-        let di = bi - c.i;
-        if (di > T.n / 2) di -= T.n;
-        if (di < -T.n / 2) di += T.n;
-        c.i = bi;
-        c.dist += di * T.step;
-        this.dress(c);
-        c.lat = -(c.x - T.x[bi]) * Math.sin(T.a[bi]) + (c.z - T.z[bi]) * Math.cos(T.a[bi]);
-        if (!c.air && Math.abs(c.lat) < T.W / 2 && !T.unsafe[bi]) c.safe = bi;
-        c.off = Math.abs(c.lat) > T.W / 2 + 12 ? c.off + dt : 0;
-        if (c.off > 0.5) {
-          this.kill(c, 'pop');
-          continue;
-        }
-
-        for (const b of T.solids)
-          if (c.y < b.h && Math.abs(c.x - b.x) + Math.abs(c.z - b.z) < b.hx + b.hz + b.r * 1.5 + 4) this.bump(c, b);
-        for (const m of T.movers) if (c.y < m.h) this.bump(c, { x: m.px, z: m.pz, a: 0, hx: 0, hz: 0, r: m.r }, 0.9);
-        if (T.cfg.kind === 'wall') {
-          const v = this.fence(c, V.r, 0.5);
-          if (v > 9) this.emit('hit', c, { v });
-        }
-        if (V.gun && inp.fire && c.cool <= 0 && c.spin <= 0) {
-          c.cool = 1;
-          this.shells.push({
-            x: c.x + cs * 3,
-            z: c.z + sn * 3,
-            vx: cs * 70 + c.vx * 0.3,
-            vz: sn * 70 + c.vz * 0.3,
-            t: 0.75,
-            k: c.k,
-          });
-          this.emit('fire', c);
-        }
-        c.stuck = Math.hypot(c.vx, c.vz) < 4 && (auto || gas) ? c.stuck + dt : 0;
-        if (c.stuck > (auto ? 1.3 : 3)) {
-          this.kill(c, 'pop');
-          continue;
-        }
-
-        const lap = Math.floor(c.dist / T.L);
-        if (lap > c.lap && !c.time) {
-          const lt = this.clock - c.lapStart;
-          c.lapStart = this.clock;
-          c.best = c.best ? Math.min(c.best, lt) : lt;
-          c.lap = lap;
-          if (lap >= this.laps && this.mode !== 'duel' && this.mode !== 'show') {
-            c.time = this.clock;
-            c.place = ++this.finishers;
-            this.emit('finish', c);
-          } else this.emit('lap', c, { lt });
+        c.vx *= 0.985;
+        c.vz *= 0.985;
+        c.a += dt * 5;
+      } else {
+        c.vx = c.vz = 0;
+        if (c.state === 'splash') c.y -= dt * 3;
+      }
+      if (c.timer <= 0) this.respawn(c);
+    }
+    // Held for a moment after coming back, then sent off rolling.
+    stepWait(c, dt) {
+      c.wait -= dt;
+      if (c.wait <= 0) {
+        c.vx = Math.cos(c.a) * 18;
+        c.vz = Math.sin(c.a) * 18;
+      }
+    }
+    // Turns the controls into steering and gas, with steering help for people who want it.
+    steering(c, dt, now) {
+      const T = this.track;
+      const { auto, inp } = now;
+      let steer = inp.steer || 0,
+        gas = inp.gas || 0;
+      const help = !auto && inp.help !== false && c.spin <= 0;
+      let ideal = 0,
+        point = inp.point; // a copy: one set of inputs is used for several steps
+      if (help) {
+        // where the course goes from here, keeping roughly the line you chose
+        const look = Math.round((8 + Math.hypot(c.vx, c.vz) * HELP.look) / T.step),
+          near = (c.i + look) % T.n,
+          p = T.at(
+            near,
+            T.unsafe[near] || T.unsafe[(near + 5) % T.n] ? T.line[near] : clamp(c.lat * 0.55, -T.W * 0.3, T.W * 0.3),
+          );
+        ideal = wrap(Math.atan2(p.z - c.z, p.x - c.x) - c.a);
+        if (point != null && Math.abs(wrap(point - c.a - ideal)) < 1)
+          point = c.a + ideal + wrap(point - c.a - ideal) * (1 - HELP.point);
+      }
+      if (point != null) {
+        const e = wrap(point - c.a);
+        steer = clamp(e * 3, -1, 1);
+        if (Math.abs(e) > 2 && Math.hypot(c.vx, c.vz) > 14) gas = 0.1;
+      } else if (!auto) {
+        // keys and sticks wind on and off lock instead of snapping to it
+        const to = steer,
+          from = c.st || 0,
+          rate = Math.abs(to) < Math.abs(from) || to * from < 0 ? HELP.out : HELP.in;
+        steer = from + clamp(to - from, -rate * dt, rate * dt);
+        c.st = steer;
+        if (help && Math.abs(ideal) < 1.2 && c.vf > 4)
+          steer = clamp(steer + clamp(ideal * 2.4, -1, 1) * HELP.steer * (1 - 0.6 * Math.abs(to)), -1, 1);
+      }
+      Object.assign(now, { steer, gas, brake: inp.brake || 0, help, ideal, point });
+    }
+    // Top speed, grip and turning for this car. Computer drivers ease off when ahead of a person,
+    // and push on when behind.
+    pace(c, now, human) {
+      const { auto } = now;
+      let { top, grip, turn } = now.V;
+      if (!auto) {
+        grip = grip * HELP.gripK + HELP.gripAdd;
+        turn *= 1.06;
+      }
+      if (auto && this.mode !== 'show') {
+        top *= 0.84 + 0.15 * c.skill;
+        if (human && !human.time) {
+          const g = c.dist - human.dist;
+          top *= 1 + this.band * (g > 0 ? -clamp((g - 14) / 160, 0, 0.13) : clamp((-g - 14) / 160, 0, 0.08));
         }
       }
+      Object.assign(now, { top, grip, turn });
+    }
+    // Water is slippery but quick.
+    wade(c, now) {
+      const T = this.track;
+      const wz = T.waters.length > 0 && !c.air && T.wet(c.x, c.z);
+      if (wz) {
+        now.grip *= 0.62;
+        now.top *= 1.07;
+      }
+      if (wz !== !!c.wz) {
+        c.wz = wz;
+        this.emit('shore', c, { wz });
+      }
+    }
+    // The trick charges with time, and faster for sliding or being behind.
+    stepCharge(c, dt, front) {
+      const full = c.charge >= 1;
+      if (this.mode !== 'trial')
+        c.charge = Math.min(
+          1,
+          c.charge +
+            dt *
+              Math.min(1, 5 / this.cars.length) *
+              (0.04 + (c.slip > 7 ? 0.11 : 0) + clamp((front - c.dist) / 60, 0, 1) * 0.035),
+        );
+      if (!full && c.charge >= 1 && c.human) this.emit('charged', c);
+    }
+    // What someone else's trick does to this car.
+    sufferTrick(c, dt, now) {
+      const sway = this.sway,
+        q = this.effect,
+        f = this.field(c.x, c.z, sway, c.dist > this.cars[q.k].dist ? 1 : -1);
+      c.x += f[0] * dt;
+      c.z += f[1] * dt;
+      if (q.kind === 'ripple' && (f[0] || f[1])) {
+        c.vx *= 1 - 2.6 * dt;
+        c.vz *= 1 - 2.6 * dt;
+      }
+      if (q.kind === 'bog' && !c.air) now.top *= 1 - 0.27 * sway;
+      else if (q.kind === 'bubble') {
+        now.top *= 1 - 0.34 * sway;
+        now.turn *= 1 - 0.25 * sway;
+        now.grip *= 1 - 0.3 * sway;
+      } else if (q.kind === 'soak' && !c.air) {
+        now.grip *= 1 - 0.66 * sway;
+        now.turn *= 1 - 0.22 * sway;
+      }
+      if (this.stamp && !c.air && !c.ghost) {
+        c.air = true;
+        c.vy = 12.5;
+        c.vx *= 0.8;
+        c.vz *= 0.8;
+      }
+    }
+    // What the car is driving on: bends ahead, the verge, spills, and the pull of plugholes.
+    surface(c, dt, now) {
+      const T = this.track;
+      now.ease = 1e9; // steering help also lifts off for bends you would otherwise overshoot
+      if (now.help && !c.air && Math.abs(now.ideal) < 1.4)
+        now.ease = this.vmax[(c.i + 4) % T.n] * HELP.speed * (Math.abs(now.ideal) > 0.5 ? 0.8 : 1);
+      now.offroad = Math.abs(c.lat) > T.W / 2 + 1;
+      if (now.offroad) now.top *= now.V.off;
+      if (!c.air)
+        for (const p of T.patches)
+          if (Math.hypot(c.x - p.x, c.z - p.z) < p.r) {
+            if (p.kind === 'slick') {
+              now.grip *= 0.14;
+              now.turn *= 0.55;
+            } else now.top *= 0.42;
+            if (c.patch !== p) {
+              c.patch = p;
+              this.emit('patch', c, { p });
+            }
+          }
+      if (c.patch && Math.hypot(c.x - c.patch.x, c.z - c.patch.z) > c.patch.r) c.patch = null;
+      if (!c.air)
+        for (const p of T.pulls)
+          if (p.f) {
+            const dx = p.x - c.x,
+              dz = p.z - c.z,
+              d = Math.hypot(dx, dz);
+            if (d < p.r && d > 0.1) {
+              const f = (p.f * (1 - d / p.r) * dt) / d;
+              c.vx += dx * f - dz * f * 0.6;
+              c.vz += dz * f + dx * f * 0.6;
+            }
+          }
+    }
+    // Turns, grips, speeds up, slows down and moves the car.
+    motion(c, dt, now) {
+      const V = now.V;
+      let vf = c.vx * Math.cos(c.a) + c.vz * Math.sin(c.a);
+      if (c.spin > 0) {
+        c.spin -= dt;
+        c.a += dt * 11;
+        now.gas = 0;
+        c.vx *= 1 - 2 * dt;
+        c.vz *= 1 - 2 * dt;
+      }
+      const bite = V.pivot ? 0.55 + 0.45 * Math.min(1, Math.abs(vf) / 14) : clamp(Math.abs(vf) / 11, 0, 1);
+      c.w += (now.steer * now.turn * bite * (vf < -1 ? -1 : 1) * (c.air ? 0.35 : 1) - c.w) * Math.min(1, dt * 12);
+      c.a += c.w * dt;
+      c.steer = now.steer;
+      const cs = Math.cos(c.a),
+        sn = Math.sin(c.a);
+      vf = c.vx * cs + c.vz * sn;
+      let vs = -c.vx * sn + c.vz * cs;
+      if (!c.air && c.spin <= 0) {
+        const lost = Math.abs(vs) * (1 - Math.exp(-now.grip * dt));
+        vs *= Math.exp(-now.grip * dt);
+        if (vf > 0) vf += lost * 0.35;
+        if (vf > now.ease) {
+          now.gas = 0;
+          vf = Math.max(now.ease, vf - 34 * dt);
+        }
+        if (now.brake) vf = vf > 0 ? vf - 62 * dt : Math.max(-13, vf - 22 * dt);
+        else if (now.gas) {
+          if (vf < now.top) vf += V.acc * now.gas * dt * (1 - 0.75 * Math.max(0, vf / now.top) ** 2) * (vf < 0 ? 2 : 1);
+        } else vf -= Math.sign(vf) * Math.min(Math.abs(vf), 13 * dt);
+        if (vf > now.top) vf += (now.top - vf) * Math.min(1, dt * (now.offroad ? 3 : 4));
+      }
+      c.slip = c.air ? 0 : Math.abs(vs);
+      c.vf = vf;
+      c.vx = cs * vf - sn * vs;
+      c.vz = sn * vf + cs * vs;
+      c.x += c.vx * dt;
+      c.z += c.vz * dt;
+    }
+    // Ramps launch you, gravity brings you back.
+    height(c, dt) {
+      const gy = this.ground(c.x, c.z);
+      if (c.air || c.y > gy + 0.25) {
+        c.air = true;
+        c.vy -= GRAV * dt;
+        c.y += c.vy * dt;
+        if (c.y <= gy) {
+          if (gy === 0 && this.void(c.x, c.z)) {
+            c.y = 0;
+          } else {
+            c.y = gy;
+            if (c.vy < -9) this.emit('land', c, { v: -c.vy });
+            c.vy = 0;
+          }
+          c.air = false;
+        }
+      } else {
+        c.vy = clamp((gy - c.y) / dt, 0, 13);
+        if (gy < c.y) c.vy = c.lastVy || 0;
+        c.lastVy = gy > 0 ? c.vy : 0;
+        if (gy >= c.y) c.y = gy;
+        else c.air = true;
+      }
+    }
+    // Over a hole or off the edge.
+    fellIn(c) {
+      if (c.air || c.y > 0.02 || !this.void(c.x, c.z)) return false;
+      const T = this.track;
+      c.vy = 0;
+      const wet = !T.cfg.rooms && (T.cfg.wetPit || T.cfg.lava || T.cfg.id === 'bath' || T.wet(c.x, c.z));
+      this.kill(c, wet ? 'splash' : 'fall');
+      return true;
+    }
+    // How far round the loop. It only looks nearby, so shortcuts never count.
+    progress(c, dt) {
+      const T = this.track;
+      let bi = c.i,
+        bd = 1e9;
+      for (let j = -5; j <= 9; j++) {
+        const q = (c.i + j + T.n) % T.n,
+          d = (c.x - T.x[q]) ** 2 + (c.z - T.z[q]) ** 2;
+        if (d < bd) {
+          bd = d;
+          bi = q;
+        }
+      }
+      let di = bi - c.i;
+      if (di > T.n / 2) di -= T.n;
+      if (di < -T.n / 2) di += T.n;
+      c.i = bi;
+      c.dist += di * T.step;
+      this.dress(c);
+      c.lat = -(c.x - T.x[bi]) * Math.sin(T.a[bi]) + (c.z - T.z[bi]) * Math.cos(T.a[bi]);
+      if (!c.air && Math.abs(c.lat) < T.W / 2 && !T.unsafe[bi]) c.safe = bi;
+      c.off = Math.abs(c.lat) > T.W / 2 + 12 ? c.off + dt : 0;
+    }
+    // Solid things, moving things and the walls.
+    hitThings(c, V) {
+      const T = this.track;
+      for (const b of T.solids)
+        if (c.y < b.h && Math.abs(c.x - b.x) + Math.abs(c.z - b.z) < b.hx + b.hz + b.r * 1.5 + 4) this.bump(c, b);
+      for (const m of T.movers) if (c.y < m.h) this.bump(c, { x: m.px, z: m.pz, a: 0, hx: 0, hz: 0, r: m.r }, 0.9);
+      if (T.cfg.kind === 'wall') {
+        const v = this.fence(c, V.r, 0.5);
+        if (v > 9) this.emit('hit', c, { v });
+      }
+    }
+    fire(c) {
+      const cs = Math.cos(c.a),
+        sn = Math.sin(c.a);
+      c.cool = 1;
+      this.shells.push({
+        x: c.x + cs * 3,
+        z: c.z + sn * 3,
+        vx: cs * 70 + c.vx * 0.3,
+        vz: sn * 70 + c.vz * 0.3,
+        t: 0.75,
+        k: c.k,
+      });
+      this.emit('fire', c);
+    }
+    countLap(c) {
+      const lap = Math.floor(c.dist / this.track.L);
+      if (lap > c.lap && !c.time) {
+        const lt = this.clock - c.lapStart;
+        c.lapStart = this.clock;
+        c.best = c.best ? Math.min(c.best, lt) : lt;
+        c.lap = lap;
+        if (lap >= this.laps && this.mode !== 'duel' && this.mode !== 'show') {
+          c.time = this.clock;
+          c.place = ++this.finishers;
+          this.emit('finish', c);
+        } else this.emit('lap', c, { lt });
+      }
+    }
+    // Cars push each other apart.
+    bumpCars() {
       for (let i = 0; i < this.cars.length; i++)
         for (let j = i + 1; j < this.cars.length; j++) {
           const a = this.cars[i],
@@ -826,6 +890,9 @@
             if (vn < -8) this.emit('hit', a.human ? a : b, { v: -vn });
           }
         }
+    }
+    stepShells(dt) {
+      const T = this.track;
       for (const s of this.shells) {
         s.t -= dt;
         s.x += s.vx * dt;
