@@ -33,7 +33,8 @@ On iPhones and iPads, the installed game keeps its own best times and medals, se
   - `worlds.js` holds the room surfaces, props and vehicles, `cups.js` the Grand Prix tracks, `rules.js` the scoring for each mode
   - `config.js` holds your leaderboard address, and `world.js` talks to it
   - `quality.js` lowers the resolution on slow devices
-  - `view.js` draws it, `audio.js` makes the sound
+  - `view.js` draws it: `ground.js`, `course.js`, `clutter.js`, `cars.js`, `effects.js` and `tricks.js` each draw one part, sharing `scratch.js`
+  - `audio.js` makes the sound
   - `main.js` starts the game, and `loop.js` moves the race on and draws each frame
   - `game.js` holds what the other files share: settings, drivers, the race being run and small helpers
   - `menus.js` has the main menu, race setup and results, built from the pieces in `ui.js` and `map.js`
