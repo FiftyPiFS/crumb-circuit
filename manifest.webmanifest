@@ -1,0 +1,78 @@
+{
+  "id": "/play/",
+  "name": "Crumb Circuit",
+  "short_name": "Crumb Circuit",
+  "description": "Race toy cars, boats, tanks and hovercraft through ten rooms of the house, on your own or with up to eight players on one screen.",
+  "lang": "en-GB",
+  "dir": "ltr",
+  "start_url": "./play/",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "any",
+  "theme_color": "#d9281e",
+  "background_color": "#d9281e",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    { "src": "img/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "img/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "img/icon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "img/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    {
+      "name": "Grand Prix",
+      "url": "./play/#gp",
+      "icons": [{ "src": "img/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "2–8 players",
+      "url": "./play/#players",
+      "icons": [{ "src": "img/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "img/screens/wide-playroom.jpg",
+      "sizes": "1920x1080",
+      "type": "image/jpeg",
+      "form_factor": "wide",
+      "label": "Four toy tanks racing round a playroom rug"
+    },
+    {
+      "src": "img/screens/wide-breakfast.jpg",
+      "sizes": "1920x1080",
+      "type": "image/jpeg",
+      "form_factor": "wide",
+      "label": "Toy cars passing a bowl of cereal on the breakfast table"
+    },
+    {
+      "src": "img/screens/wide-menu.jpg",
+      "sizes": "1920x1080",
+      "type": "image/jpeg",
+      "form_factor": "wide",
+      "label": "The main menu, with a race running behind it"
+    },
+    {
+      "src": "img/screens/phone-playroom.jpg",
+      "sizes": "780x1688",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Four toy tanks racing round a playroom rug"
+    },
+    {
+      "src": "img/screens/phone-breakfast.jpg",
+      "sizes": "780x1688",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Toy cars passing a bowl of cereal on the breakfast table"
+    },
+    {
+      "src": "img/screens/phone-menu.jpg",
+      "sizes": "780x1688",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "The main menu"
+    }
+  ]
+}

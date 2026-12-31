@@ -2,13 +2,38 @@
 <html lang="en-GB">
   <head>
     <meta charset="utf-8" />
-    <title>Crumb Circuit</title>
+    <title>Play Crumb Circuit</title>
+    <meta
+      name="description"
+      content="Play Crumb Circuit free in your browser. Pick a Grand Prix, a quick race, a time trial or a shared-screen game for up to eight players."
+    />
     <meta
       name="claude:search"
       content="Crumb Circuit is a 3D top-down racing game with tiny toy vehicles on procedurally generated household tracks: a breakfast table, desk, pool table, bathtub, sandpit, garden, workbench, playroom floor and a kitchen worktop and garden pond where hovercraft cross land and water. Courses jump between separate tables. Play a ranked Grand Prix in every room and a Full House finale that crosses several rooms, a championship, quick races, time trials with a ghost, or shared-screen multiplayer for two to eight players on one device where leaving the screen knocks you out. Each room has its own trick to play on rivals, such as a wave, a magnet or a giant stomp. In the style of classic miniature tabletop racers. Bright toy-box look, works with controllers, keyboard, mouse and touch, all at once."
     />
     <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" />
-    <link rel="icon" href="../img/icon.png">
+    <link rel="canonical" href="https://crumbcircuit.fiftypifs.dev/play/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Crumb Circuit" />
+    <meta property="og:locale" content="en_GB" />
+    <meta property="og:url" content="https://crumbcircuit.fiftypifs.dev/play/" />
+    <meta property="og:title" content="Crumb Circuit: race toy cars round the house" />
+    <meta property="og:description" content="Pick a Grand Prix, a quick race, a time trial or a shared-screen game for up to eight players. Free, in your browser." />
+    <meta property="og:image" content="https://crumbcircuit.fiftypifs.dev/img/og.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Crumb Circuit. Toy cars race across a breakfast table, watched by a giant frog, while a rubber duck and a speedboat float below." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#d9281e" />
+    <link rel="manifest" href="../manifest.webmanifest" />
+    <link rel="icon" href="../img/icon.png" sizes="180x180" type="image/png" />
+    <link rel="icon" href="../img/icon.svg" sizes="any" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="../img/apple-touch-icon.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Crumb Circuit" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <style>@font-face{font-family:"Titan One";src:url(../fonts/titan-one.woff2) format("woff2");font-weight:400 900;font-display:swap}@font-face{font-family:Figtree;src:url(../fonts/figtree-500.woff2) format("woff2");font-weight:500;font-display:swap}@font-face{font-family:Figtree;src:url(../fonts/figtree-800.woff2) format("woff2");font-weight:700 800;font-display:swap}</style>
     <script type="importmap">
       {
@@ -230,11 +255,13 @@
         <button class="go" id="mGP">Grand Prix</button><button id="mChamp">Championship</button>
         <button id="mShared">2–8 players</button><button id="mQuick">Quick race</button>
         <button id="mTrial">Time trial</button><button id="mHelp" class="wide">How to play</button>
+        <button class="wide" data-update hidden>Update ready. Restart to get it</button>
       </div>
       <div class="row">
         <button class="ghosty" id="oSound">Sound on</button><button class="ghosty" id="oMusic">Music on</button
         ><button class="ghosty" id="oHelp">Steering help on</button
-        ><button class="ghosty" id="oTouch">Touch: stick</button>
+        ><button class="ghosty" id="oTouch">Touch: stick</button
+        ><button class="ghosty" data-install hidden>Install</button>
       </div>
   <a class="out" href="../">About Crumb Circuit</a>
     </section>
@@ -904,6 +931,8 @@
       <p id="loadP"></p>
     </div>
 
+    <noscript><style>#load{display:none!important}</style><p style="position:fixed;inset:0;z-index:50;margin:0;padding:24px;display:grid;place-content:center;text-align:center;background:#d9281e;color:#fff">Crumb Circuit needs JavaScript. Turn it on for this site, then reload the page.</p></noscript>
+    <script src="../pwa.js"></script>
     <script src="plans.js"></script>
     <script src="track.js"></script>
     <script src="sim.js"></script>

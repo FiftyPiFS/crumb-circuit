@@ -1,0 +1,56 @@
+<!doctype html>
+<!-- Source of img/og.jpg. Serve the site, open this page at 1200 by 630 and take a screenshot. -->
+<meta charset="utf-8" />
+<title>Share image</title>
+<style>
+  @font-face {
+    font-family: 'Titan One';
+    src: url(../../fonts/titan-one.woff2);
+  }
+  @font-face {
+    font-family: Figtree;
+    src: url(../../fonts/figtree-800.woff2);
+    font-weight: 800;
+  }
+  body {
+    margin: 0;
+    width: 1200px;
+    height: 630px;
+    overflow: hidden;
+    position: relative;
+    background: repeating-conic-gradient(from 4deg at 300px 250px, #ffc21a 0 11deg, #ffb000 11deg 22deg);
+  }
+  .art {
+    position: absolute;
+    right: 0;
+    top: 0;
+    width: 650px;
+    height: 630px;
+    background: url(../../img/crumb-circuit-box-front.jpg) -50px -241px / 710px auto;
+    border-left: 12px solid #fff;
+    box-sizing: border-box;
+  }
+  h1 {
+    position: absolute;
+    left: 44px;
+    top: 100px;
+    margin: 0;
+    font: 400 126px/0.92 'Titan One';
+    color: #d9281e;
+    -webkit-text-stroke: 20px #fff;
+    paint-order: stroke fill;
+    filter: drop-shadow(0 9px 0 #8f120b);
+  }
+  p {
+    position: absolute;
+    left: 48px;
+    top: 392px;
+    margin: 0;
+    width: 480px;
+    font: 800 36px/1.25 Figtree;
+    color: #2a100c;
+  }
+</style>
+<div class="art"></div>
+<h1>Crumb<br />Circuit</h1>
+<p>Race toy cars round the house. Free in your browser, for 1 to 8 players.</p>
