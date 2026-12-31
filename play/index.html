@@ -45,6 +45,19 @@
         }
       }
     </script>
+    <!-- Every module the game imports, so they all download at once. Must come after the import map. -->
+    <link rel="modulepreload" href="main.js" />
+    <link rel="modulepreload" href="view.js" />
+    <link rel="modulepreload" href="worlds.js" />
+    <link rel="modulepreload" href="decor.js" />
+    <link rel="modulepreload" href="quality.js" />
+    <link rel="modulepreload" href="world.js" />
+    <link rel="modulepreload" href="config.js" />
+    <link rel="modulepreload" href="cups.js" />
+    <link rel="modulepreload" href="audio.js" />
+    <link rel="modulepreload" href="vendor/three.webgpu.min.js" />
+    <link rel="modulepreload" href="vendor/three.core.min.js" />
+    <link rel="modulepreload" href="vendor/three.tsl.min.js" />
     <style>
       :root {
         color-scheme: light;
