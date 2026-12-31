@@ -180,6 +180,30 @@ export function buildFloor(view, T, W, R) {
   view.scene.background = new THREE.Color(W.side).multiplyScalar(view.L.night ? 0.12 : 0.4);
 }
 
+// Cuts big scenery into tiles, so that the parts off screen can be skipped. Small scenery stays whole:
+// skipping parts of it saves less than drawing it in more pieces costs.
+function inTiles(g, size = 60) {
+  const P = g.attributes.position.array;
+  if (P.length / 9 < 20000) return [g];
+  const tiles = new Map();
+  for (let i = 0; i < P.length; i += 9) {
+    const x = Math.floor((P[i] + P[i + 3] + P[i + 6]) / 3 / size),
+      z = Math.floor((P[i + 2] + P[i + 5] + P[i + 8]) / 3 / size),
+      key = x + ',' + z;
+    if (!tiles.has(key)) tiles.set(key, []);
+    tiles.get(key).push(i);
+  }
+  return [...tiles.values()].map(list => {
+    const part = new THREE.BufferGeometry();
+    for (const [name, { array }] of Object.entries(g.attributes)) {
+      const out = new Float32Array(list.length * 9);
+      list.forEach((from, k) => out.set(array.subarray(from, from + 9), k * 9));
+      part.setAttribute(name, new THREE.BufferAttribute(out, 3));
+    }
+    return part;
+  });
+}
+
 // The furniture round the edge, the markings on top, and the ground outside.
 export function furnish(view, T, W, R) {
   const flat = new Kit(),
@@ -197,7 +221,7 @@ export function furnish(view, T, W, R) {
     };
   DECOR[W.id]({ flat, solid, glass, moving, tint, T, plan: T.plan, R });
   if (flat.P.length) view.add(new THREE.Mesh(flat.done(), view.matte));
-  view.add(new THREE.Mesh(solid.done(), view.toy), true);
+  for (const g of inTiles(solid.done())) view.add(new THREE.Mesh(g, view.toy), true).frustumCulled = true;
   if (glass.P.length) {
     const m = view.add(
       new THREE.Mesh(
