@@ -59,7 +59,6 @@ export function frame(dt) {
   view.frame(paused ? 0 : dt, {
     targets,
     shared,
-    wide: false,
     squeeze: clamp(((G.roundT || 0) - SQ()) / (G.big ? 20 : 24), 0, 1.15),
   });
   if (show || paused) return;
