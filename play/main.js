@@ -1,12 +1,14 @@
 // Game shell: menus, input, rules for each mode, HUD.
 import { View, WORLDS } from './view.js';
 import { worldById, canvas, ALL } from './worlds.js';
-import { CUPS, POINTS as PTS, bonusFor } from './cups.js';
+import { CUPS, POINTS as PTS } from './cups.js';
+import * as rules from './rules.js';
 import * as world from './world.js';
 import * as snd from './audio.js';
 const { generate, rng, clamp } = TrackGen,
   { Race, VEHICLES } = Sim,
-  { sfx } = snd;
+  { sfx } = snd,
+  { RACES, standings } = rules;
 const $ = id => document.getElementById(id),
   esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const store = {
@@ -483,7 +485,6 @@ function help() {
 }
 
 // ---------- championship: twelve races, three lives, rivals who get knocked out ----------
-const RACES = 12;
 function champ() {
   const c = store.get('champ');
   if (c) return champCard(c);
@@ -503,31 +504,16 @@ function champ() {
     );
   on('start', () => {
     store.set('setup', S);
-    const seed = newSeed(),
-      R = rng(seed),
-      worlds = R.shuffle(WORLDS.map(w => w.id));
-    const wl = ['breakfast', ...worlds.filter(x => x !== 'breakfast')];
-    const rest = R.shuffle(DRIVERS.filter(d => d.id !== S.driver).map(d => d.id));
-    const c = {
-      seed,
-      me: S.driver,
-      race: 0,
-      lives: 3,
-      streak: 0,
-      worlds: [...wl, ...R.shuffle(wl).slice(0, 4)],
-      rivals: rest.slice(0, 3),
-      bench: rest.slice(3),
-      pts: {},
-    };
+    const c = rules.newChamp(
+      newSeed(),
+      S.driver,
+      DRIVERS.map(d => d.id),
+      WORLDS.map(w => w.id),
+    );
     store.set('champ', c);
     champCard(c);
   });
 }
-const champTrack = c => {
-  const w = worldById(c.worlds[c.race]),
-    seed = `${c.seed}${c.race + 1}`;
-  return { w, seed, size: Math.min(17, 7 + Math.floor(c.race * 0.95)) };
-};
 // ---------- Grand Prix: fixed tracks, so every result can be ranked against every other ----------
 const GPIDS = Object.keys(CUPS),
   cupName = id => (id === 'house' ? 'Full House Grand Prix' : `${worldById(id).name} Grand Prix`);
@@ -535,22 +521,7 @@ const MEDAL = ['', 'Bronze', 'Silver', 'Gold'],
   MC = ['#eadfdc', '#c77b3b', '#b9c0cb', '#f5b400'];
 const cup = m =>
   `<svg viewBox="0 0 40 44" aria-hidden="true"><path d="M9 4h22v12a11 11 0 0 1-22 0z" fill="${MC[m]}"/><path d="M9 8H3q0 11 9 12M31 8h6q0 11-9 12" fill="none" stroke="${MC[m]}" stroke-width="4"/><path d="M17 26h6v7h-6zM11 33h18v7H11z" fill="${MC[m]}"/>${m ? '<path d="M14 7h4v10q-4-1-4-6z" fill="#fff" opacity=".6"/>' : ''}</svg>`;
-const RANKS = [
-  [0, 'Crumb'],
-  [3, 'Crust'],
-  [7, 'Toast'],
-  [12, 'Buttered Toast'],
-  [18, 'Club Sandwich'],
-  [24, 'Upper Crust'],
-  [30, 'Best Thing Since Sliced Bread'],
-  [36, 'Head of the Household'],
-];
 const gpData = () => Object.assign({ medals: {}, boards: {} }, store.get('gp', {}));
-const career = d => {
-  const p = GPIDS.reduce((s, id) => s + (d.medals[id] || 0) * (id === 'house' ? 2 : 1), 0),
-    i = RANKS.findLastIndex(r => p >= r[0]);
-  return { p, name: RANKS[i][1], next: RANKS[i + 1] };
-};
 const board = (list, mark) =>
   list?.length
     ? `<ol class="board">${list.map((r, i) => `<li class="${i === mark ? 'me' : ''}"><span class="big">${i + 1}</span>${cup(r.m)}<b>${esc(r.n)}</b><span>${r.s.toLocaleString('en-GB')}</span><small>${driver(r.d)?.name || ''}, ${r.p} pts, ${fmt(r.t)}</small></li>`).join('')}</ol>`
@@ -574,7 +545,7 @@ function gpHome() {
   const run = store.get('gprun2');
   if (run && CUPS[run.id]) return gpCard(run);
   const d = gpData(),
-    c = career(d);
+    c = rules.career(d.medals);
   const tile = id => {
     const w = worldById(id),
       b = d.boards[id]?.[0];
@@ -661,10 +632,6 @@ function gpCup(id) {
         .catch(() => {});
   });
 }
-const standings = run =>
-  [run.me, ...run.rivals]
-    .map(id => [id, run.pts[id] || 0])
-    .sort((a, b) => b[1] - a[1] || (b[0] === run.me) - (a[0] === run.me));
 const table = run =>
   `<ul class="stand">${standings(run)
     .map(
@@ -709,15 +676,7 @@ function gpDone(order) {
   const run = G.cfg.gp,
     all = CUPS[run.id],
     t = all[run.race],
-    place = order.findIndex(x => x.human),
-    me = order[place];
-  me.time = Math.round(me.time * 100) / 100;
-  (run.log ||= []).push({ order: order.map(x => x.id), time: me.time });
-  order.forEach((x, i) => (run.pts[x.id] = (run.pts[x.id] || 0) + PTS[i]));
-  const bonus = bonusFor(t.par, me.time);
-  run.time += me.time;
-  run.bonus += bonus;
-  run.race++;
+    { place, me, bonus } = rules.gpRace(run, order);
   if (run.race < all.length) {
     store.set('gprun2', run);
     result(
@@ -730,12 +689,9 @@ function gpDone(order) {
     return;
   }
   store.set('gprun2', null);
-  const tab = standings(run),
-    pos = tab.findIndex(x => x[0] === run.me),
-    m = Math.max(0, 3 - pos),
+  const { medal: m, score: s0 } = rules.gpResult(run),
     d = gpData(),
-    before = career(d).name,
-    s0 = run.pts[run.me] * 100 + run.bonus;
+    before = rules.career(d.medals).name;
   d.medals[run.id] = Math.max(d.medals[run.id] || 0, m);
   const row = { n: store.get('name', driver(run.me).name), d: run.me, s: s0, p: run.pts[run.me], t: run.time, m },
     B = (d.boards[run.id] ||= []);
@@ -744,7 +700,7 @@ function gpDone(order) {
   B.length = Math.min(10, B.length);
   const at = B.indexOf(row);
   store.set('gp', d);
-  const now = career(d);
+  const now = rules.career(d.medals);
   m ? sfx.win() : sfx.lose();
   snd.stopEngines();
   $('hud').hidden = $('pad').hidden = true;
@@ -790,7 +746,8 @@ const lives = n =>
     .map(i => `<i class="${i < n ? '' : 'off'}"></i>`)
     .join('')}</span>`;
 function champCard(c) {
-  const { w, seed, size } = champTrack(c),
+  const { id, seed, size } = rules.champTrack(c),
+    w = worldById(id),
     T = trackFor(w, seed, size);
   sheet(`<div class="top"><h2>Race ${c.race + 1} of ${RACES}</h2>${back}</div><div class="panel prev"><canvas id="pv" width="480" height="360"></canvas><div class="lab"><span class="big">${esc(trackName(w, seed))}</span><span>${w.name}. ${VEHICLES[w.vehicle].name}.</span>${lives(c.lives)}</div></div><button class="go" id="start">Race</button>
   <div class="panel"><ul class="stand">${[c.me, ...c.rivals]
@@ -826,57 +783,39 @@ function champCard(c) {
 }
 function champDone(order) {
   const c = G.cfg.champ,
-    place = order.findIndex(x => x.human) + 1;
-  let note, title;
-  if (place <= 2) {
-    order.forEach((x, i) => (c.pts[x.id] = (c.pts[x.id] || 0) + [6, 4, 2, 1][i]));
-    c.streak = place === 1 ? c.streak + 1 : 0;
-    c.race++;
-    title = place === 1 ? 'You won!' : 'You’re through';
-    note = '';
-    if (c.streak === 3) {
-      c.streak = 0;
-      if (c.lives < 5) {
-        c.lives++;
-        note += 'Three wins in a row: extra life. ';
-      }
-    }
-    if (c.race % 3 === 0 && c.race < RACES && c.bench.length) {
-      const out = c.rivals.slice().sort((a, b) => (c.pts[a] || 0) - (c.pts[b] || 0))[0],
-        inn = c.bench.shift();
-      c.rivals[c.rivals.indexOf(out)] = inn;
-      note += `${driver(out).name} is out. ${driver(inn).name} takes their place.`;
-    }
-    if (c.race >= RACES) {
-      store.set('champ', null);
-      const all = Object.entries(c.pts).sort((a, b) => b[1] - a[1]),
-        won = all[0][0] === c.me;
-      sfx.win();
-      return result(
-        won ? 'You won the championship' : 'Championship complete',
-        won
-          ? 'You finished with the most points after twelve races.'
-          : `You finished all twelve races. ${driver(all[0][0]).name} had the most points.`,
-        all.slice(0, 5).map(([id, p]) => ({ ...driver(id), human: id === c.me, right: p + ' pts' })),
-        'New championship',
-        champ,
-      );
-    }
-  } else {
-    c.lives--;
-    c.streak = 0;
-    title = place === 3 ? 'Third place' : 'Fourth place';
-    note = c.lives
-      ? `You need first or second to go through. ${c.lives} ${c.lives === 1 ? 'life' : 'lives'} left.`
-      : '';
-    if (!c.lives) {
-      store.set('champ', null);
-      sfx.lose();
-      return result('Out of lives', `You reached race ${c.race + 1} of ${RACES}.`, rows(order), 'Try again', champ);
-    }
+    { place, life, out, inn, over } = rules.champRace(c, order);
+  if (over) store.set('champ', null);
+  if (over && place <= 2) {
+    const all = Object.entries(c.pts).sort((a, b) => b[1] - a[1]),
+      won = all[0][0] === c.me;
+    sfx.win();
+    return result(
+      won ? 'You won the championship' : 'Championship complete',
+      won
+        ? 'You finished with the most points after twelve races.'
+        : `You finished all twelve races. ${driver(all[0][0]).name} had the most points.`,
+      all.slice(0, 5).map(([id, p]) => ({ ...driver(id), human: id === c.me, right: p + ' pts' })),
+      'New championship',
+      champ,
+    );
+  }
+  if (over) {
+    sfx.lose();
+    return result('Out of lives', `You reached race ${c.race + 1} of ${RACES}.`, rows(order), 'Try again', champ);
   }
   store.set('champ', c);
-  result(title, note, rows(order), place <= 2 ? 'Next race' : 'Race it again', () => champCard(c));
+  const note =
+    place > 2
+      ? `You need first or second to go through. ${c.lives} ${c.lives === 1 ? 'life' : 'lives'} left.`
+      : (life ? 'Three wins in a row: extra life. ' : '') +
+        (out ? `${driver(out).name} is out. ${driver(inn).name} takes their place.` : '');
+  result(
+    ['You won!', 'You’re through', 'Third place', 'Fourth place'][place - 1],
+    note,
+    rows(order),
+    place <= 2 ? 'Next race' : 'Race it again',
+    () => champCard(c),
+  );
 }
 const rows = order => order.map(x => ({ ...x, right: x.time ? fmt(x.time) : 'Still racing' }));
 function result(title, note, list, next, f) {
@@ -925,12 +864,8 @@ async function begin(cfg) {
       T,
       order: [],
       ended: 0,
-      scores: cast.map(() => 0),
-      lights: 4,
+      ...rules.newMatch(cast.length),
       rec: [],
-      round: 0,
-      big: cast.length > 4,
-      target: cast.length > 4 ? 10 : 4,
       outs: [],
       humans: r.cars.filter(c => c.human),
     };
@@ -1108,22 +1043,8 @@ function sharedRules(dt) {
   if (alive.length === 1) {
     const w = alive[0];
     G.lead = w;
-    if (G.big)
-      [w, G.outs.at(-1), G.outs.at(-2)].forEach((c, i) => {
-        if (c) G.scores[c.k] += 3 - i;
-      });
-    else G.scores[w.k]++;
-    if (race.cars.length === 2) {
-      G.lights += w.k ? -1 : 1;
-      if (G.lights === 0 || G.lights === 8) G.won = w.k;
-    } else {
-      const top = race.cars.slice().sort((a, b) => G.scores[b.k] - G.scores[a.k] || (b === w) - (a === w))[0];
-      if (G.scores[top.k] >= G.target) G.won = top.k;
-    }
-    if (++G.round >= 12 && G.won == null) {
-      const o = race.cars.slice().sort((a, b) => G.scores[b.k] - G.scores[a.k]);
-      if (G.scores[o[0].k] > G.scores[o[1].k]) G.won = o[0].k;
-    } else if (G.round === 11 && G.won == null) toast('Last round');
+    rules.scoreRound(G, race.cars, w, G.outs);
+    if (G.round === 11 && G.won == null) toast('Last round');
     sfx.point();
     score();
     say(`${w.human ? 'Player ' + (w.k + 1) : w.name} scores`, 'pop', 1.2);

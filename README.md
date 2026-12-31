@@ -30,7 +30,7 @@ On iPhones and iPads, the installed game keeps its own best times and medals, se
   - `sim.js` runs the physics, rules and computer drivers
   - `plans.js` holds each room's layout and furniture, and `track.js` routes tracks across it
   - `decor.js` draws the furniture, walls and doorways around the track
-  - `worlds.js` holds the room surfaces, props and vehicles, `cups.js` the Grand Prix tracks
+  - `worlds.js` holds the room surfaces, props and vehicles, `cups.js` the Grand Prix tracks, `rules.js` the scoring for each mode
   - `config.js` holds your leaderboard address, and `world.js` talks to it
   - `quality.js` lowers the resolution on slow devices
   - `view.js` draws it, `audio.js` makes the sound, `main.js` runs menus and controls
@@ -43,7 +43,7 @@ On iPhones and iPads, the installed game keeps its own best times and medals, se
 
 ## Tests
 
-`node --test tests/*.test.mjs` checks the driving rules, the resolution picker, the app manifest and the offline file list. They run on every pull request and before publishing. The leaderboard has its own tests.
+`node --test tests/*.test.mjs` checks the driving rules, scoring for each mode, track generation in every room, the resolution picker, the app manifest and the offline file list. It also fails if `rooms.js` or the leaderboard's copy of `cups.js` is out of date, or if a Grand Prix track changes without its rankings starting afresh. The leaderboard has its own tests: run `npm ci` and `npm test` in `leaderboard/`. Both sets run on every pull request and before publishing.
 
 ## Links into the game
 
