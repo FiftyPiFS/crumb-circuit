@@ -4,12 +4,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { build } from '../tools/make-sw.mjs';
 const at = path => new URL('../' + path, import.meta.url),
   text = path => readFileSync(at(path), 'utf8'),
-  sw = text('sw.js'),
-  FILES = JSON.parse(sw.match(/\/\* files \*\/([^]*?)\/\* end \*\//)[1]);
-
-test('sw.js lists the current files', async () => {
-  assert.ok(sw === (await build()), 'sw.js is out of date. Run `node tools/make-sw.mjs`.');
-});
+  FILES = JSON.parse((await build()).match(/\/\* files \*\/([^]*?)\/\* end \*\//)[1]);
 
 test('everything the pages load is in the offline copy', () => {
   const missing = [];

@@ -1,15 +1,13 @@
 # Crumb Circuit
 
-A 3D racing game with toy vehicles, plus its homepage. The files are static, so there's no build step.
+A 3D racing game with toy vehicles, plus its homepage. The files are static, and publishing only adds a list of files to keep offline.
 
 ## Put it on GitHub Pages
 
 1. Copy the contents of this folder to the root of a repository and push it.
-2. In the repository, open Settings, then Pages. Under "Build and deployment", choose "Deploy from a branch", then `main` and `/ (root)`.
+2. In the repository, open Settings, then Pages. Under "Build and deployment", set the source to "GitHub Actions". Each push to `main` is then tested and published by `.github/workflows/publish.yml`.
 3. For your own domain, enter it on the same page and add the DNS record GitHub asks for.
 4. Link previews and search engines need full addresses. If yours isn't `crumbcircuit.fiftypifs.dev`, change it in `index.html`, `play/index.html`, `robots.txt` and `sitemap.xml`. `404.html` expects the site to be at the root of its domain.
-
-Keep the empty `.nojekyll` file, which tells GitHub to serve the files as they are.
 
 To try it on your own computer, run `python3 -m http.server` in this folder and open http://localhost:8000. Opening `index.html` straight from disk won't work, because browsers block the game's modules there.
 
@@ -17,11 +15,11 @@ To try it on your own computer, run `python3 -m http.server` in this folder and 
 
 The site can be installed as an app from the homepage or the game's main menu. After the first visit, the game also works without a connection. World rankings still need one.
 
-**After changing any file the game or homepage uses, run `node tools/make-sw.mjs` and commit `sw.js` with your change.** It records which files make up the current version. Without it, returning players keep the old files. The tests fail if you forget.
+Publishing takes care of the offline copy: `tools/make-sw.mjs` lists the files in the current version, and the workflow runs it for you. The list in the repository's `sw.js` stays empty.
 
 Players get an update the next time they open the game, or straight away from the "Update ready" button on the main menu. A race is never interrupted.
 
-Offline copies are switched off on localhost, so they don't hide your edits. To try them there, add `?offline` to the address (for example http://localhost:8000/play/?offline).
+Offline copies are switched off on localhost, so they don't hide your edits. To try them there, run `node tools/make-sw.mjs`, add `?offline` to the address (for example http://localhost:8000/play/?offline), then undo the change to `sw.js` afterwards.
 
 On iPhones and iPads, the installed game keeps its own best times and medals, separate from the browser's.
 
@@ -45,7 +43,7 @@ On iPhones and iPads, the installed game keeps its own best times and medals, se
 
 ## Tests
 
-`node --test tests/*.test.mjs` checks the driving rules, the resolution picker, the app manifest and that `sw.js` is up to date. The leaderboard has its own tests.
+`node --test tests/*.test.mjs` checks the driving rules, the resolution picker, the app manifest and the offline file list. They run on every pull request and before publishing. The leaderboard has its own tests.
 
 ## Links into the game
 

@@ -1,5 +1,5 @@
-// Updates the file list in sw.js. Run `node tools/make-sw.mjs` from the site folder after changing any file the game or
-// homepage uses. The film, print art and store screenshots are left out, because they're large and not needed offline.
+// Fills in the file list in sw.js. .github/workflows/publish.yml runs this each time the site is published, so there's no
+// need to commit the result. The film, print art and store screenshots are left out, because they're large and not needed offline.
 import { createHash } from 'node:crypto';
 import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
