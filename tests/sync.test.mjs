@@ -15,7 +15,7 @@ test('the homepage has the latest rooms', async () => {
   assert.ok(text('rooms.js') === (await build()), 'Run `node tools/make-rooms.mjs`.');
 });
 test('the game and the leaderboard have the same drivers', () => {
-  const game = text('play/main.js').match(/const DRIVERS = \[([^]*?)\n\];/)[1],
+  const game = text('play/game.js').match(/const DRIVERS = \[([^]*?)\n\];/)[1],
     server = text('leaderboard/src/rules.js').match(/const DRIVERS = \[([^]*?)\];/)[1];
   assert.deepEqual(
     [...server.matchAll(/'(\w+)'/g)].map(m => m[1]),
