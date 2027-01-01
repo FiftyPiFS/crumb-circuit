@@ -18,9 +18,9 @@ export const career = medals => {
     i = RANKS.findLastIndex(r => p >= r[0]);
   return { p, name: RANKS[i][1], next: RANKS[i + 1] };
 };
-// [driver, points] from first to last. Ties go to the player.
-export const standings = run =>
-  [run.me, ...run.rivals]
+// [driver, points] from first to last, for a Grand Prix or a championship. Ties go to the player.
+export const standings = (run, ids = [run.me, ...run.rivals]) =>
+  ids
     .map(id => [id, run.pts[id] || 0])
     .sort((a, b) => b[1] - a[1] || (b[0] === run.me) - (a[0] === run.me));
 // Adds a finished race to the run. `order` is the cars from first to last.
@@ -60,6 +60,8 @@ export function newChamp(seed, me, drivers, rooms) {
     pts: {},
   };
 }
+// The final table, which also has the rivals who were knocked out.
+export const champTable = c => standings(c, Object.keys(c.pts));
 export const champTrack = c => ({
   id: c.worlds[c.race],
   seed: `${c.seed}${c.race + 1}`,
