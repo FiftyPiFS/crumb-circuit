@@ -7,6 +7,7 @@ import {
   RANKS,
   career,
   champRace,
+  champTable,
   champTrack,
   gpRace,
   gpResult,
@@ -129,6 +130,17 @@ test('every third race the rival with the fewest points is replaced, until nobod
   assert.deepEqual(outs, [6, 9]); // not after the last race
   assert.equal(c.race, RACES);
   assert.equal(c.pts.dot, 72);
+});
+test('the player wins a championship tied on points, and knocked-out rivals stay in the final table', () => {
+  const c = { me: 'dot', rivals: ['baz', 'nan', 'pip'], pts: { baz: 48, olga: 9, dot: 48, nan: 20, pip: 5 } };
+  assert.deepEqual(champTable(c), [
+    ['dot', 48],
+    ['baz', 48],
+    ['nan', 20],
+    ['olga', 9],
+    ['pip', 5],
+  ]);
+  assert.equal(champTable({ ...c, pts: { ...c.pts, baz: 49 } })[0][0], 'baz');
 });
 
 // ---------- shared screen ----------

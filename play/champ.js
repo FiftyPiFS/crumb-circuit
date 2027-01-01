@@ -1,6 +1,6 @@
 // Championship: twelve races, three lives, rivals who get knocked out.
 import { worldById, WORLDS } from './worlds.js';
-import { champRace, champTrack, newChamp, RACES } from './rules.js';
+import { champRace, champTable, champTrack, newChamp, RACES, standings } from './rules.js';
 import { sfx } from './audio.js';
 import { $, driver, DRIVERS, esc, face, G, newSeed, S, store, trackFor, trackName } from './game.js';
 import { drawMap } from './map.js';
@@ -50,9 +50,7 @@ export function champCard(c) {
     w = worldById(id),
     T = trackFor(w, seed, size);
   sheet(`<div class="top"><h2>Race ${c.race + 1} of ${RACES}</h2>${back}</div><div class="panel prev"><canvas id="pv" width="480" height="360"></canvas><div class="lab"><span class="big">${esc(trackName(w, seed))}</span><span>${w.name}. ${VEHICLES[w.vehicle].name}.</span>${lives(c.lives)}</div></div><button class="go" id="start">Race</button>
-  <div class="panel"><ul class="stand">${[c.me, ...c.rivals]
-    .map(id => [id, c.pts[id] || 0])
-    .sort((a, b) => b[1] - a[1])
+  <div class="panel"><ul class="stand">${standings(c)
     .map(
       ([id, p], i) =>
         `<li class="${id === c.me ? 'me' : ''}"><span class="big">${i + 1}</span>${face(driver(id), 1)}<span>${driver(id).name}</span><span>${p} pts</span></li>`,
@@ -86,7 +84,7 @@ export function champDone(order) {
     { place, life, out, inn, over } = champRace(c, order);
   if (over) store.set('champ', null);
   if (over && place <= 2) {
-    const all = Object.entries(c.pts).sort((a, b) => b[1] - a[1]),
+    const all = champTable(c),
       won = all[0][0] === c.me;
     sfx.win();
     return result(
